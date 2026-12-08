@@ -1,0 +1,18 @@
+0 loss 4.3196 acc 0.009 first<.9 at 0 Tcur 2 0s
+250 loss 0.7399 acc 0.841 first<.9 at 1 Tcur 2 31s
+500 loss 1.3062 acc 0.682 first<.9 at 2 Tcur 3 66s
+750 loss 0.9780 acc 0.760 first<.9 at 3 Tcur 4 103s
+1000 loss 0.1588 acc 0.949 first<.9 at 3 Tcur 4 148s
+1250 loss 0.5183 acc 0.842 first<.9 at 4 Tcur 5 192s
+1500 loss 0.3233 acc 0.886 first<.9 at 4 Tcur 5 237s
+1750 loss 0.2045 acc 0.920 first<.9 at 4 Tcur 5 282s
+2000 loss 0.1183 acc 0.957 first<.9 at 4 Tcur 5 326s
+2250 loss 0.7464 acc 0.818 first<.9 at 4 Tcur 6 370s
+2500 loss 0.7168 acc 0.827 first<.9 at 5 Tcur 6 412s
+2750 loss 0.7010 acc 0.833 first<.9 at 5 Tcur 6 453s
+3000 loss 0.6871 acc 0.835 first<.9 at 5 Tcur 6 493s
+3250 loss 0.6821 acc 0.838 first<.9 at 5 Tcur 6 535s
+3500 loss 0.6874 acc 0.836 first<.9 at 5 Tcur 6 577s
+3750 loss 0.6778 acc 0.838 first<.9 at 5 Tcur 6 622s
+4000 loss 0.6743 acc 0.838 first<.9 at 5 Tcur 6 666s
+A5_L2_d128_T64_s0 break99 5 break90 5 acc_in 0.093841552734375 acc_extrap 0.0166015625
