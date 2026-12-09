@@ -1,0 +1,815 @@
+{
+  "batch_size": 1024,
+  "checkpoint": "/Users/bartukoksal/expressivity-theory-length-generalization-study/research/a2/runs/a5_l2_seed0/A5_L2_d64_T64_s0.pt",
+  "checkpoint_sha256": "59d44cc12497c74ded46bbd92ca536d762c166c281cd6069f73eb01b707272fb",
+  "checkpoint_step": 4000,
+  "curriculum_length": 5,
+  "group": "A5",
+  "group_size": 60,
+  "lengths": {
+    "1": {
+      "cell_accuracy": 1.0,
+      "cells": 60,
+      "correct_cells": 60,
+      "correct_sequences": 60,
+      "counterexamples": [],
+      "max_abs_logit": 39.94001770019531,
+      "position_accuracy": [
+        1.0
+      ],
+      "sequence_accuracy": 1.0,
+      "sequences": 60
+    },
+    "2": {
+      "cell_accuracy": 1.0,
+      "cells": 7200,
+      "correct_cells": 7200,
+      "correct_sequences": 3600,
+      "counterexamples": [],
+      "max_abs_logit": 41.92589569091797,
+      "position_accuracy": [
+        1.0,
+        1.0
+      ],
+      "sequence_accuracy": 1.0,
+      "sequences": 3600
+    },
+    "3": {
+      "cell_accuracy": 0.9999413580246913,
+      "cells": 648000,
+      "correct_cells": 647962,
+      "correct_sequences": 215962,
+      "counterexamples": [
+        {
+          "input": [
+            3,
+            52,
+            18
+          ],
+          "prediction": [
+            3,
+            55,
+            58
+          ],
+          "target": [
+            3,
+            55,
+            25
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            6,
+            34,
+            21
+          ],
+          "prediction": [
+            6,
+            26,
+            43
+          ],
+          "target": [
+            6,
+            26,
+            1
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            8,
+            16,
+            19
+          ],
+          "prediction": [
+            8,
+            21,
+            5
+          ],
+          "target": [
+            8,
+            21,
+            46
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            8,
+            42,
+            19
+          ],
+          "prediction": [
+            8,
+            46,
+            36
+          ],
+          "target": [
+            8,
+            46,
+            11
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            8,
+            42,
+            32
+          ],
+          "prediction": [
+            8,
+            46,
+            37
+          ],
+          "target": [
+            8,
+            46,
+            1
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            8,
+            57,
+            36
+          ],
+          "prediction": [
+            8,
+            55,
+            50
+          ],
+          "target": [
+            8,
+            55,
+            27
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            12,
+            26,
+            37
+          ],
+          "prediction": [
+            12,
+            5,
+            34
+          ],
+          "target": [
+            12,
+            5,
+            44
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            12,
+            35,
+            19
+          ],
+          "prediction": [
+            12,
+            56,
+            29
+          ],
+          "target": [
+            12,
+            56,
+            54
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            12,
+            44,
+            41
+          ],
+          "prediction": [
+            12,
+            32,
+            21
+          ],
+          "target": [
+            12,
+            32,
+            49
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            14,
+            0,
+            16
+          ],
+          "prediction": [
+            14,
+            14,
+            46
+          ],
+          "target": [
+            14,
+            14,
+            27
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            14,
+            0,
+            35
+          ],
+          "prediction": [
+            14,
+            14,
+            17
+          ],
+          "target": [
+            14,
+            14,
+            54
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            18,
+            22,
+            1
+          ],
+          "prediction": [
+            18,
+            58,
+            44
+          ],
+          "target": [
+            18,
+            58,
+            34
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            21,
+            0,
+            57
+          ],
+          "prediction": [
+            21,
+            21,
+            10
+          ],
+          "target": [
+            21,
+            21,
+            41
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            21,
+            18,
+            45
+          ],
+          "prediction": [
+            21,
+            43,
+            47
+          ],
+          "target": [
+            21,
+            43,
+            14
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            21,
+            23,
+            28
+          ],
+          "prediction": [
+            21,
+            55,
+            0
+          ],
+          "target": [
+            21,
+            55,
+            58
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            21,
+            23,
+            56
+          ],
+          "prediction": [
+            21,
+            55,
+            5
+          ],
+          "target": [
+            21,
+            55,
+            19
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            21,
+            58,
+            13
+          ],
+          "prediction": [
+            21,
+            44,
+            13
+          ],
+          "target": [
+            21,
+            44,
+            32
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            22,
+            38,
+            30
+          ],
+          "prediction": [
+            22,
+            2,
+            13
+          ],
+          "target": [
+            22,
+            2,
+            32
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            22,
+            38,
+            53
+          ],
+          "prediction": [
+            22,
+            2,
+            31
+          ],
+          "target": [
+            22,
+            2,
+            51
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            22,
+            58,
+            3
+          ],
+          "prediction": [
+            22,
+            43,
+            36
+          ],
+          "target": [
+            22,
+            43,
+            52
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            23,
+            16,
+            51
+          ],
+          "prediction": [
+            23,
+            26,
+            39
+          ],
+          "target": [
+            23,
+            26,
+            10
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            23,
+            38,
+            53
+          ],
+          "prediction": [
+            23,
+            0,
+            5
+          ],
+          "target": [
+            23,
+            0,
+            53
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            25,
+            0,
+            28
+          ],
+          "prediction": [
+            25,
+            25,
+            22
+          ],
+          "target": [
+            25,
+            25,
+            42
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            25,
+            23,
+            38
+          ],
+          "prediction": [
+            25,
+            39,
+            21
+          ],
+          "target": [
+            25,
+            39,
+            25
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            26,
+            18,
+            20
+          ],
+          "prediction": [
+            26,
+            0,
+            51
+          ],
+          "target": [
+            26,
+            0,
+            20
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            32,
+            48,
+            18
+          ],
+          "prediction": [
+            32,
+            16,
+            18
+          ],
+          "target": [
+            32,
+            16,
+            38
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            39,
+            34,
+            25
+          ],
+          "prediction": [
+            39,
+            10,
+            18
+          ],
+          "target": [
+            39,
+            10,
+            28
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            39,
+            38,
+            23
+          ],
+          "prediction": [
+            39,
+            25,
+            12
+          ],
+          "target": [
+            39,
+            25,
+            39
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            43,
+            0,
+            39
+          ],
+          "prediction": [
+            43,
+            43,
+            7
+          ],
+          "target": [
+            43,
+            43,
+            24
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            44,
+            33,
+            6
+          ],
+          "prediction": [
+            44,
+            36,
+            21
+          ],
+          "target": [
+            44,
+            36,
+            25
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            44,
+            58,
+            36
+          ],
+          "prediction": [
+            44,
+            0,
+            52
+          ],
+          "target": [
+            44,
+            0,
+            36
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            44,
+            58,
+            45
+          ],
+          "prediction": [
+            44,
+            0,
+            12
+          ],
+          "target": [
+            44,
+            0,
+            45
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            46,
+            0,
+            26
+          ],
+          "prediction": [
+            46,
+            46,
+            46
+          ],
+          "target": [
+            46,
+            46,
+            18
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            46,
+            0,
+            58
+          ],
+          "prediction": [
+            46,
+            46,
+            27
+          ],
+          "target": [
+            46,
+            46,
+            4
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            47,
+            38,
+            2
+          ],
+          "prediction": [
+            47,
+            29,
+            19
+          ],
+          "target": [
+            47,
+            29,
+            53
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            55,
+            9,
+            44
+          ],
+          "prediction": [
+            55,
+            29,
+            24
+          ],
+          "target": [
+            55,
+            29,
+            54
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            57,
+            0,
+            27
+          ],
+          "prediction": [
+            57,
+            57,
+            13
+          ],
+          "target": [
+            57,
+            57,
+            47
+          ],
+          "wrong_positions": [
+            2
+          ]
+        },
+        {
+          "input": [
+            58,
+            12,
+            7
+          ],
+          "prediction": [
+            58,
+            45,
+            37
+          ],
+          "target": [
+            58,
+            45,
+            51
+          ],
+          "wrong_positions": [
+            2
+          ]
+        }
+      ],
+      "max_abs_logit": 41.92589569091797,
+      "position_accuracy": [
+        1.0,
+        1.0,
+        0.999824074074074
+      ],
+      "sequence_accuracy": 0.999824074074074,
+      "sequences": 216000
+    }
+  },
+  "schema_version": 1
+}

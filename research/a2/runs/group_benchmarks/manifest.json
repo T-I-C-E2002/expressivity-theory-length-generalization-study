@@ -1,0 +1,52 @@
+{
+  "experiment_id": "a2-g7-group-infrastructure-001",
+  "date": "2026-12-08",
+  "git_commit": "4d8c53bd9dff60977f78b508fbec64dc588ad142",
+  "environment": {
+    "conda": "robocasa",
+    "python": "3.11.17",
+    "torch": "2.7.1",
+    "backend": "CPU, one PyTorch thread",
+    "platform": "macOS-26.6.2-arm64-arm-64bit"
+  },
+  "commands": {
+    "bench25": "/usr/bin/time -l conda run -n robocasa python expressivity-theory/groups.py --group A5 --L 2 --d 64 --H 4 --dmlp 512 --T 64 --Ttest 128 --steps 25 --B 64 --lr 0.002 --wd 0.01 --seed 0 --pos rope --tag _bench25 --curric 1 --Tcur0 2 --checkpoint-every 25 --log-every 25 --run-dir research/a2/runs/group_benchmarks --overwrite",
+    "bench100": "/usr/bin/time -l conda run -n robocasa python expressivity-theory/groups.py --group A5 --L 2 --d 64 --H 4 --dmlp 512 --T 64 --Ttest 128 --steps 100 --B 64 --lr 0.002 --wd 0.01 --seed 0 --pos rope --tag _bench100 --curric 0 --Tcur0 2 --checkpoint-every 25 --log-every 25 --run-dir research/a2/runs/group_benchmarks --overwrite"
+  },
+  "measurements": {
+    "bench25": {
+      "internal_seconds": 3.390187978744507,
+      "outer_wall_seconds": 5.55,
+      "process_max_rss_bytes": 1021673472,
+      "outer_max_rss_bytes": 1034633216,
+      "checkpoint_size_bytes": 2117388
+    },
+    "bench100": {
+      "internal_seconds": 7.701139211654663,
+      "outer_wall_seconds": 9.87,
+      "process_max_rss_bytes": 998178816,
+      "outer_max_rss_bytes": 1011105792,
+      "checkpoint_size_bytes": 2117683
+    }
+  },
+  "estimate": {
+    "target_updates": 4000,
+    "method": "4000 * complete fixed-length-64 100-update internal duration / 100",
+    "seconds": 308.0455684661865,
+    "minutes": 5.134092807769775,
+    "qualification": "Conservative operational estimate including evaluation and benchmark checkpoint overhead; not a runtime guarantee."
+  },
+  "checksums_sha256": {
+    "groups_source": "87287c58940bde121bf3f93d1545a95fd763703007b056be2cc694acde32e686",
+    "continue_source": "9b054a369eccada5f2dc58b3094470b7f02e0bbb2b9e10e839c9d79ec906f822",
+    "analysis_source": "e71cbd1da977a9b00b06be5b543dc26079cec3154d8e39be005e9b824734c1e3",
+    "resume_test": "c3f24aa0834bbf28cac9c8309130219dcfbffbaf8c136b153de14d36b9ba8640",
+    "bench25_config": "dce914404b3e6be8e8eafdb5b81fb0e9a52211c531b105b4fefef4dca92fb147",
+    "bench25_result": "db154508d0bce695b56cfe7681a3db0215f313f5bd69c32cc743ec249ff819a3",
+    "bench25_checkpoint": "3bc40db5369127fbb04d45ec63a1119d8f7d6b33e97c99f9dc52feec0407c846",
+    "bench100_config": "c97c669806511fad33bf45543c2be831e192e15c4c0c7209ea8c26a0db4f2863",
+    "bench100_result": "aa8473493844baf7792f62c4e0dba548c1656773220f579d416b5503aea2a23d",
+    "bench100_checkpoint": "0b697cc5d4fd5976e293c810e00892c2a2632c738d34404b9736d3d63a4fc75c"
+  },
+  "decision": "accept G7; request approval before G8"
+}

@@ -1,24 +1,82 @@
-"""After the base sweep, resume every unfinished model for more steps from its final frontier."""
-import json, os, subprocess, sys, time
+"""Initialize unfinished Q1 runs from their final weights and train longer."""
+
+import argparse
+import json
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
-steps = int(sys.argv[1]) if len(sys.argv) > 1 else 6000
-tag_in = sys.argv[2] if len(sys.argv) > 2 else ""
-tag_out = sys.argv[3] if len(sys.argv) > 3 else "_c1"
-while subprocess.run(["pgrep", "-f", "xargs -P 2"], capture_output=True).returncode == 0:
-    time.sleep(20)
-jobs = []
-for g in ["A5", "S3", "Z2"]:
-    for L in [4, 3, 2, 1]:
-        base = f"{g}_L{L}_d64_T64_s0{tag_in}"
-        r = json.load(open(f"/home/claude/runs/{base}.json"))
-        if r["break90"] >= 64 and r["Tcur_final"] >= 64:
-            continue
-        jobs.append(["python", "groups.py", "--group", g, "--L", str(L), "--steps", str(steps), "--lr", "1e-3",
-                     "--init", base, "--Tcur0", str(r["Tcur_final"]), "--tag", tag_in + tag_out])
-jobs.sort(key=lambda j: -int(j[5]))
-def go(j):
-    with open(f"/home/claude/runs/log_{j[3]}L{j[5]}{j[-1]}.txt", "w") as f:
-        subprocess.run(j, stdout=f, stderr=subprocess.STDOUT)
-with ThreadPoolExecutor(2) as ex:
-    list(ex.map(go, jobs))
-print("done", len(jobs))
+from pathlib import Path
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("steps", type=int, nargs="?", default=6000)
+    parser.add_argument("tag_in", nargs="?", default="")
+    parser.add_argument("tag_out", nargs="?", default="_c1")
+    parser.add_argument(
+        "--run-dir",
+        default=str(Path(__file__).resolve().parent / "runs"),
+    )
+    parser.add_argument("--workers", type=int, default=2)
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    run_dir = Path(args.run_dir).expanduser().resolve()
+    groups_script = Path(__file__).resolve().with_name("groups.py")
+    jobs = []
+    for group in ["A5", "S3", "Z2"]:
+        for layers in [4, 3, 2, 1]:
+            base = f"{group}_L{layers}_d64_T64_s0{args.tag_in}"
+            result_path = run_dir / f"{base}.json"
+            checkpoint_path = run_dir / f"{base}.pt"
+            result = json.loads(result_path.read_text())
+            if result["break90"] >= 64 and result["Tcur_final"] >= 64:
+                continue
+            jobs.append(
+                (
+                    group,
+                    layers,
+                    [
+                        sys.executable,
+                        str(groups_script),
+                        "--group",
+                        group,
+                        "--L",
+                        str(layers),
+                        "--steps",
+                        str(args.steps),
+                        "--lr",
+                        "1e-3",
+                        "--init",
+                        str(checkpoint_path),
+                        "--Tcur0",
+                        str(result["Tcur_final"]),
+                        "--tag",
+                        args.tag_in + args.tag_out,
+                        "--run-dir",
+                        str(run_dir),
+                    ],
+                )
+            )
+    jobs.sort(key=lambda item: -item[1])
+
+    def run_job(job):
+        group, layers, command = job
+        log_path = run_dir / f"log_{group}L{layers}{args.tag_in + args.tag_out}.txt"
+        with log_path.open("w") as output:
+            subprocess.run(
+                command,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                check=True,
+            )
+
+    with ThreadPoolExecutor(args.workers) as executor:
+        list(executor.map(run_job, jobs))
+    print("done", len(jobs))
+
+
+if __name__ == "__main__":
+    main()

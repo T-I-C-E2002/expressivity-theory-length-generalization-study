@@ -1,0 +1,167 @@
+So the goal is to answer first which is relatively easier
+
+
+Small transforme trained on an algorithmic task (such as modular addition, multi-digit addition, sorting ,parity, composing permutations/k-hop, graph connectivity) on inputs up to length n. 
+
+3 questions. 
+
+first one (as mentioned above ): at what length do we fail and does the failure point agree with the predictions of expressivity theory?
+
+Having checked it, we move to second questio:
+
+The model is %99 accurace, so there needs to be some algorithm that is computed in transformer. Which one  ? Is it possible to find the algorithm by looking at the weights and write it down as a short program and check if that program is actually what network comptues (it might be that weights seem to be computing that short program in limited lengths). alGORITHMIC INTERPRETABILITY.
+
+
+Third, this is the most novel thing we can do, can the model be made exact, so %100 accuracy, on all inputs up to length n or all lengths ? 
+
+The means to doing this can be editing the weights, replacing the learned circuit by the extracted program or changing the architecture or the training so that the exact algorithm is the one it learns (OR DOES IT HAVE TO BE THE EXACT ALGORITHM TO REACH %100)???
+And yes, how to prove that is it exact? If possible at all!
+
+(The paragraph below asks the same question but in, sort of, reverse order)
+
+"?!?" It might be that despite seemingly not finding the exact alg'm our network performs %100, so the question there is to ask if we check enough lengths. There the theory and bounds come in for us to check!
+
+
+
+
+
+[MS23] notes:
+
+
+"?!?" Transforms whose arithmetic precision is logarithmic in number of input tokens (and whose feedforward nets are computable using space linear in their input) can be simulated by constant-depth logspace-uniform threshold circuits.
+
+This^ provides insight on the power of transformers using known results in complexity theory.
+
+For example, if L != P (i.e. not all poly-time problems can be solved using logarithmic space) then transformers cannot even accurately solve linear equalities or check membership in an arbitrary context-free grammar with empty productions.
+
+Result of the paper emerges, intuitvely, from the transformer architecture's high parallelizability.
+
+Hence, the idea of fundamental parallelism tradeoff (any model architecture as parallelizable as transfomer will obey limitations similar to it) is speculatively introduced.
+
+As parallelism is key to training models at scale, a potential inherent weakness of the scaling paradigm is suggested!
+
+
+Work aims to ask the questions: What computational primitives can transfomer's componentsimplement, and what problems can the full system solve in aggregate? 
+
+("?!?" Important questions^ for interpreting transformers in a principled way, understanding potential limitations of their reasoning capabilities, and building trust in deployed transformer-based systems)
+
+Some early theoretical work on transformers established that they are Turing complete, albeit with assumptions like infinite precision and arbitrarily powerful feedforward subnets. 
+
+A strand of more recent work uses techniques from circuit complexity theory to derive strong limitations on the types of problems transformers can solve given restrictions on the form of atttention allowed in the transformer. 
+
+Hahn (2020) and Hao et al. (2022) showed that transformers trestricted to "hard attention" are very limited: they can only solve problems in a weak complexity class (non-uniform AC^{0}) that doesn't even contain basic problems like majority of n bits.
+
+
+Same author, Merill, (2022) extended thi?!s to a more eneral class of "saturated attention" transformers with a floating point datatype, and showed a larger class of problems (non-uniform TC^{0}) as an upperbound.
+
+The last 3-4 paragraphs motivate analyzing the setting, that tries to strike middleground:
+
+Can one characterize transformers whose precision and feedforward nets' computational power are [realistically bounded] but where attention is also [realisticallly expressive]?
+
+
+?!? (VERY IMPORTANT) Practical limitation of these prior results is the "non-uniform" ature of the considered circuit classes, which makes the classes non-realizable and findings difficult to interpret. This is becuase non-uniform AC^{0} and TC^{0}, while highly limited in computation, also contain some problems that are not even decidable, i.e, for which there doesn't exist any exact algorithm. Hence, non-uniform classes cannot be directly compared with standard algorithmic complexity classes such as P, NP, etc.
+
+These motivate the second key question: Can one derive [uniform] upper bounds on transformers?
+
+
+Paper shows that one can achieve both of these goals by mkaing the modest assumption that all values in the transformer have O(log n) precision (where n is the number of tokens), and similarly that transformer's subnetworks are computable in O(log n) space. 
+
+Log precision is enough to represent the positional encodings at the input layer of the transformer, and to encode pointers to all other positions in the sequence at later transformer layers. 
+
+Assuming log precision across all layers captures the idea that the hidden representations contain a constant number of hidden states whose precision (16 or 32 bits) is small relative to the length of the input (2048 in GPT-3). 
+
+"On long sequences, the precision will not
+be enough to losslessly encode the full input se-
+quence into a single vector. Instead, the processing
+of the sequence must somehow be distributed in
+each layer and performed in parallel." (?!? INTERESTING)
+
+
+The main result of the paper is proving that log-precision transformers can be simulated by uniform constant-depth threshold circuts. SUCH TRANSFORMERS CAN ONLY SOLVE PROBLEMS IN UNIFORM TC^{0}. 
+
+In contrast to past, now the upper bound on transformers is a uniform circut class, hence enabling direct comparison of log-precision transformers to many natural complexity classes. Which reveals specific problems that define the upper limits of log-precision transformers' capabilities.
+
+
+Intuitively, upper bound says that log-precision tranformers are computationally shallow, which can be understood from their parallelizability. This inherent parallelism is ueful for training them , but may limt the complexity of the computations that they could express. Hence the term the parallelism tradeoff~!. 
+
+
+- Instruction following and Advice Transformers: Consider an instruction following setting where the transformer is provided the description of a task along with an input on which to execute instruction. 
+
+A brief primer on circuits as model of computation. A way of serializing a circuit intoa string; show how to generate such serializations using a resource-bounded alg'm, which is the key to proving containment of transformers in uniform circuit classes. 
+
+log-precision transformers are in the complexiy class logspace-uniform TC^{0}
+
+One interpretation of complexity classes such as NC^{0}, AC^{0} and TC^{0} is sets of poly-time solvable problems that are parallelizable to a very high degree--they can be solved in parallel in constant time with enough parallel processors. log-precision transformers end up in TC^{0} becase they are design to be highly parallelizable. 
+
+Conclusion is that today's massively scaled up models are likely to obey restrictions similar to ones that derived for log-precision transformers. Hence, a tradeoff between the massive parallelizability of today's networks and their representation power.
+
+
+Any problem X that is complete for a complexity class C that contains logspace-unform TC^{0}. By the definition of completeness every problem log-precision transformers can solve perfectly is efficiently reducible to X and no harder than X. Implying that the computation performed by such transformers is, for example, no harder than solving basic L-complete problems like graph connectivity: the problem of checking whether there is apath between two nodes in an undirected graph.
+
+If C is strictly larger than logspace-uniform TC^{0}, such transformers cannot perfectly solve X. Hence, log-precision transformers cannot solve the following reasoning problems: Linear equalities: find x s.t. Ax = b
+     Universal context-free recognition
+     SAT
+
+These negative results are about exact solutions, but often extend beyond this when formal hardness-of-approximation results are known. 
+
+The formal model of the paper is based on a binary classification view of transformers. However, if the transformer decoder is allowed to condition on its previous output in a generation problem, the this would violate our formal setup.
+
+Circuit serialization: Talk with GPT
+
+-Precision and Space:
+
+We'll assume that each transformer is resource bounded in terms of the precision of each value it computes and, for some of our results, the space it uses for the computation of key operations such as embedding, attention, and activation.
+
+Specifically, we'll assume precision p, i.e., the value at all layers, as well as outputs of all key intermeediate operations in it (attention, activation, arithmetic operators, etc.) are represented using p bits.
+ 
+
+Formally, p-precision is defined as follows: 
+
+k-ary function f: x_{1}, .., x_{k} |-> y is a p-precision if x_{1}, .., x_{k}, y \in {0,1}^{*} have size at most p bits, and f can be computed by a p-space-bounded Turing machine.
+
+
+p-precision attention head is specified by a binary p-precision similarity function 
+
+s: {0,1}^{p} x {0, 1}^{p} -> {0, 1}^{p}
+
+h_{1}, .., h_{n} \in {0,1}^{p} be the input sequence to a p-precision attention head, let (+) be approximate floating-point addition
+
+Definition 8: for all l >= 0, a p-precision attention head H_{h}^{l+1} computes a vector a_{ih}^{l+1} \in {0,1}^{p} via
+
+a_{ih}^{l+1} = (+)_{j = 1}^{n} ((s(h_{i}^{l}), h_{j}^{l}) / Z_{i}) * h_{j}^{l}
+
+where Z_{i} = (+)_{j = 1}^{n} s(h_{i}^{l}, h_{j}^{l})
+
+Stanford transformer attention heads are a special case of this definition where s is scaled dot-product similarity between keys and queries. Standard trasformers 
+
+
+Log-precision Transformers \in ( uniform TC^{0}
+
+uniform TC^{0} \ L \ NL  \ P
+
+
+NC^{0} : constant-depth, bounded fan-in Boolean circuits
+
+AC^{0} : constant-depth, unbounded fan-in AND/OR/NOT circuits
+
+TC^{0} : constant-depth, unbounded fan-in threshold circuits
+
+NC^{1} : logarithmic-depth, bounded fan-in Boolean circuits
+
+L: Deterministic logarithmic-space computation
+
+NL: nondeterministic logarithmic-space computation
+
+P  = deterministic polynomial-time computation
+
+AC^{0} ([strict inclusion] TC^{0} (\ NC^{1}
+
+
+f: {0,1}^{clog_{2}(n)} -> {0, 1}
+
+2^{c log_{2}(n)} = n^{c}, how many possible inputs for this function, only polynomially many!
+
+
+Why S_{3} models exhibit depth-dependent failure despite the existence of constant-depth threshold circuits for the task? 
+
+! try constant-depth transformers for A_5, might work since it is not proved that TC^0 not equal to NC^1.

@@ -1,0 +1,43 @@
+{
+  "experiment_id": "a2-g8-a5-l2-seed0-001",
+  "date": "2026-12-09",
+  "git_commit": "4d8c53bd9dff60977f78b508fbec64dc588ad142",
+  "command": "/usr/bin/time -l conda run -n robocasa python expressivity-theory/groups.py --group A5 --L 2 --d 64 --H 4 --dmlp 512 --T 64 --Ttest 128 --steps 4000 --B 64 --lr 0.002 --wd 0.01 --seed 0 --pos rope --curric 1 --Tcur0 2 --checkpoint-every 250 --log-every 250 --run-dir research/a2/runs/a5_l2_seed0",
+  "evaluation_command": "conda run -n robocasa python expressivity-theory/evaluate_group_checkpoint.py --checkpoint research/a2/runs/a5_l2_seed0/A5_L2_d64_T64_s0.pt --output research/a2/runs/a5_l2_seed0/exhaustive_l1_l3.json --lengths 1 2 3 --batch-size 1024 --max-counterexamples 100",
+  "environment": {
+    "conda": "robocasa",
+    "python": "3.11.17",
+    "torch": "2.7.1",
+    "backend": "CPU, one PyTorch thread"
+  },
+  "resources": {
+    "internal_seconds": 270.27518010139465,
+    "outer_wall_seconds": 272.42,
+    "process_max_rss_bytes": 1223999488,
+    "outer_max_rss_bytes": 1236910080,
+    "checkpoint_size_bytes": 2117396
+  },
+  "outcome": {
+    "status": "completed",
+    "next_step": 4000,
+    "curriculum_length": 5,
+    "nominal_train_length": 64,
+    "break99": 4,
+    "break90": 4,
+    "exhaustive_length_1_sequence_accuracy": 1.0,
+    "exhaustive_length_2_sequence_accuracy": 1.0,
+    "exhaustive_length_3_sequence_accuracy": 0.999824074074074,
+    "exhaustive_length_3_cell_accuracy": 0.9999413580246913,
+    "exhaustive_length_3_errors": 38,
+    "decision": "eligible for preliminary extraction under the registered finite competence floor; curriculum-limited and not evidence of clean length generalization"
+  },
+  "checksums_sha256": {
+    "checkpoint": "59d44cc12497c74ded46bbd92ca536d762c166c281cd6069f73eb01b707272fb",
+    "training_result": "e05c85445c5585e87295376b8631c3359a89b5a98a08472ca4ccb6dcf16c7851",
+    "resolved_config": "bf27605994c60b0ab4a4e5026a9d61b545bd521126289ee1970218910d1d9355",
+    "exhaustive_evaluation": "d38094ea6f0729718b565fd888cddd91a3d8a7145e0b5761e6a55e0360b0f570",
+    "model_source": "f0ba6c796e0b91a95f14958a47bb6876521fedebc386574d0ae375354e614e39",
+    "training_source": "87287c58940bde121bf3f93d1545a95fd763703007b056be2cc694acde32e686",
+    "evaluation_source": "4ab4fc72dc3e096462473b3d995a511de06ea9f936c51cd9b3fe644f2f4891ad"
+  }
+}

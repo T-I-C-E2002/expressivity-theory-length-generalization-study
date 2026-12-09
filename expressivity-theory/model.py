@@ -2,13 +2,22 @@
 
 Hooks: pass `hooks={name: fn}` to forward; fn(tensor) -> tensor (or None to keep).
 Hook names:
-  resid_pre{l}   residual stream entering block l           [B,T,d]
-  attn_out{l}    attention output (after W_O) of block l    [B,T,d]
-  head_out{l}    per-head outputs before summing            [B,H,T,d]
-  attn_pat{l}    attention probabilities                    [B,H,T,T]
-  mlp_post{l}    MLP hidden activations                     [B,T,d_mlp]
-  mlp_out{l}     MLP output                                 [B,T,d]
-  resid_final    residual entering unembedding              [B,T,d]
+  resid_pre{l}    residual stream entering block l          [B,T,d]
+  attn_in{l}      normalized attention input                [B,T,d]
+  attn_q{l}       rotated attention queries                 [B,H,T,dh]
+  attn_k{l}       rotated attention keys                    [B,H,T,dh]
+  attn_v{l}       attention values                          [B,H,T,dh]
+  attn_pat{l}     attention probabilities                   [B,H,T,T]
+  attn_z{l}       attended values before W_O                [B,H,T,dh]
+  head_out{l}     per-head outputs after W_O                [B,H,T,d]
+  attn_out{l}     summed attention output                   [B,T,d]
+  resid_mid{l}    residual after attention                  [B,T,d]
+  mlp_in{l}       normalized MLP input                      [B,T,d]
+  mlp_pre{l}      MLP pre-ReLU activations                  [B,T,d_mlp]
+  mlp_post{l}     MLP post-ReLU activations                 [B,T,d_mlp]
+  mlp_out{l}      MLP output                                [B,T,d]
+  resid_post{l}   residual after MLP                        [B,T,d]
+  resid_final     residual entering unembedding             [B,T,d]
 """
 import math
 import torch
@@ -45,29 +54,33 @@ class Block(nn.Module):
 
     def forward(self, x, l, hooks, rope, causal):
         B, T, d = x.shape
-        h = self.ln1(x)
+        h = _hook(hooks, f"attn_in{l}", self.ln1(x))
         q, k, v = self.qkv(h).view(B, T, 3, self.H, self.dh).permute(2, 0, 3, 1, 4)
         if rope is not None:
             cos, sin = rope
             q, k = apply_rope(q, cos[:T], sin[:T]), apply_rope(k, cos[:T], sin[:T])
+        q = _hook(hooks, f"attn_q{l}", q)
+        k = _hook(hooks, f"attn_k{l}", k)
+        v = _hook(hooks, f"attn_v{l}", v)
         s = (q @ k.transpose(-1, -2)) / math.sqrt(self.dh)
         if causal:
             m = torch.ones(T, T, dtype=torch.bool, device=x.device).triu(1)
             s = s.masked_fill(m, float("-inf"))
         p = s.softmax(-1)
         p = _hook(hooks, f"attn_pat{l}", p)
-        z = p @ v  # [B,H,T,dh]
+        z = _hook(hooks, f"attn_z{l}", p @ v)  # [B,H,T,dh]
         Wo = self.o.weight.view(d, self.H, self.dh)  # [d, H, dh]
         ho = torch.einsum("bhtk,dhk->bhtd", z, Wo)
         ho = _hook(hooks, f"head_out{l}", ho)
         a = _hook(hooks, f"attn_out{l}", ho.sum(1))
-        x = x + a
+        x = _hook(hooks, f"resid_mid{l}", x + a)
         if self.use_mlp:
-            u = F.relu(self.fc1(self.ln2(x)))
-            u = _hook(hooks, f"mlp_post{l}", u)
+            mlp_in = _hook(hooks, f"mlp_in{l}", self.ln2(x))
+            mlp_pre = _hook(hooks, f"mlp_pre{l}", self.fc1(mlp_in))
+            u = _hook(hooks, f"mlp_post{l}", F.relu(mlp_pre))
             mo = _hook(hooks, f"mlp_out{l}", self.fc2(u))
             x = x + mo
-        return x
+        return _hook(hooks, f"resid_post{l}", x)
 
 
 def _hook(hooks, name, t):
@@ -82,6 +95,12 @@ class Transformer(nn.Module):
     def __init__(self, vocab, n_out, d=128, L=2, H=4, d_mlp=512, max_T=256,
                  pos="rope", ln=True, causal=True, mlp=True):
         super().__init__()
+        if d % H:
+            raise ValueError("d must be divisible by H")
+        if pos not in {"rope", "learned", "none"}:
+            raise ValueError(f"unknown positional mode: {pos}")
+        if pos == "rope" and (d // H) % 2:
+            raise ValueError("RoPE requires an even head dimension")
         self.emb = nn.Embedding(vocab, d)
         self.pos = pos
         if pos == "learned":
@@ -99,6 +118,8 @@ class Transformer(nn.Module):
 
     def forward(self, idx, hooks=None, offset=0):
         B, T = idx.shape
+        if self.pos == "learned" and offset + T > self.max_T:
+            raise ValueError("learned positional embedding range exceeds max_T")
         x = self.emb(idx)
         if self.pos == "learned":
             x = x + self.pe[offset:offset + T]

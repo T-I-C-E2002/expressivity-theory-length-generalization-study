@@ -15,7 +15,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from model import Transformer, cache_hooks
-from groups import get_group, prefix_products, window_products, sample, run
+from groups import get_group, load_model_state, prefix_products, window_products, sample, run
 
 torch.set_num_threads(1)
 
@@ -26,7 +26,7 @@ def load(name):
     n = len(tab)
     m = Transformer(n + 1, n, d=cfg["d"], L=cfg["L"], H=cfg["H"], d_mlp=cfg.get("dmlp", 4 * cfg["d"]),
                     max_T=max(cfg["Ttest"], cfg["T"]) + 1, pos=cfg["pos"])
-    m.load_state_dict(torch.load(f"/home/claude/runs/{name}.pt")); m.eval()
+    m.load_state_dict(load_model_state(f"/home/claude/runs/{name}.pt")); m.eval()
     return m, cfg, tab, ident, sign
 
 
