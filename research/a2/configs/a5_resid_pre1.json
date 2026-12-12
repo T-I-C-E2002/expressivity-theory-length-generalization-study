@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "experiment_id": "a2-g9-a5-resid-pre1-001",
+  "checkpoint": "research/a2/runs/a5_l2_seed0/A5_L2_d64_T64_s0.pt",
+  "checkpoint_sha256": "59d44cc12497c74ded46bbd92ca536d762c166c281cd6069f73eb01b707272fb",
+  "partition_manifest": "research/a2/runs/a5_l2_seed0/resid_pre1_partitions.json",
+  "partition_manifest_sha256": "d1dd3ff7dafdb1f80296f95b8072b6aada36ae15a71cc22d075d5bfd4d3c3745",
+  "analysis_source": "expressivity-theory/a5_residual_experiment.py",
+  "analysis_source_sha256": "4e03564fa0c1145006af7cd51472eba996a6465a42962f5ca8eefb15c2757b4e",
+  "alignment_report": "research/a2/runs/a5_l2_seed0/resid_pre1_alignment_report.json",
+  "alignment_report_sha256": "28b93bc5938bac36ac65c79f637f609ae8fca5611f5f0fb2d3e5bdbb0230ad10",
+  "alignment_artifact": "research/a2/runs/a5_l2_seed0/resid_pre1_alignments.npz",
+  "alignment_artifact_sha256": "3a29bc36788d7c8788121d51a4d3bf02c637e781e0b70964b866d0f057de0562",
+  "site": {
+    "hook": "resid_pre1",
+    "real_position": 1,
+    "tensor_position": 2,
+    "semantic_variable": "z=x0*x1"
+  },
+  "batch_size": 512,
+  "probe": {
+    "kind": "centered ridge least-squares classifier row-space",
+    "regularization_grid": [0.000001, 0.0001, 0.01],
+    "rank_grid": [1, 2, 4, 8, 16, 32, 48, 59],
+    "selection_rule": "highest alignment-selection accuracy; ties choose lower rank then stronger regularization",
+    "near_full_rank_at_or_above": 48
+  },
+  "causal_sampling": {
+    "changed_product": "one deterministic causal-partition factorization/context record for each ordered (z_base,z_source), z_base != z_source",
+    "changed_product_count": 3540,
+    "same_product": "ten distinct-factorization controls per product",
+    "same_product_count": 600,
+    "fixed_batches": 2
+  },
+  "conditioning_rule": {
+    "primary": "all eligible changed-product interventions",
+    "secondary": "clean base model is exact at all three positions and clean source model is exact at position one"
+  },
+  "control_seed": 0,
+  "random_subspace_draws": 20,
+  "bootstrap_seed": 0,
+  "bootstrap_draws": 2000,
+  "strong_support_thresholds": {
+    "position_iia": 0.9,
+    "same_product_specificity": 0.95,
+    "noop_specificity": 0.99,
+    "matched_control_gap": 0.3,
+    "both_fixed_batches_must_pass": true
+  },
+  "interpretation": {
+    "whole_residual": "diagnostic baseline, never a stopping gate",
+    "state": "position-one representation and causal use are reported separately",
+    "route": "position-two z_source*x2_base agreement is an independent dependency claim",
+    "linear_failure": "does not exclude nonlinear, distributed, or other group representations",
+    "fourier": "no Fourier claim without held-out equivariance and representation-theoretic structure"
+  }
+}

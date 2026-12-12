@@ -14,9 +14,10 @@ Source commit: `4d8c53bd9dff60977f78b508fbec64dc588ad142`
 | G3 clean Tracr calibration | Pass | Both programs agree exhaustively across Python, RASP, Tracr, and the independent NumPy forward implementation |
 | G4 semantic recovery | Pass | Every manifest-eligible variable passes node IIA and specificity; true alignments exceed seed-zero random and shuffled controls by at least 50 percentage points |
 | G5 edge recovery | Not run | No edge-level claim is needed yet |
-| G6 pipeline freeze | Pending source-controlled snapshot | Schemas, commands, and checksums are recorded, but a clean-checkout reproduction requires committing or otherwise packaging the currently untracked research files |
+| G6 pipeline freeze | Pass | Clean clone of `1daeb3a` contains the exact checkpoint and source bytes; 19 pre-experiment tests pass and canonical G4 is byte-identical |
 | G7 group infrastructure | Pass | Portable paths, complete atomic checkpoints, collision protection, fresh-process reload, and exact resume equivalence are tested |
 | G8 learned A5 model | Eligible for preliminary extraction, curriculum-limited | The approved 4,000-update seed-zero checkpoint is exact at lengths 1-2 and 99.994% cell-accurate at length 3, but training curriculum reached only length 5 of 64 |
+| G9 residual-state candidate | Partial state support; registered route rejected | A frozen rank-48 product projector sets position one on 3,537/3,540 interventions but changes no position-two prediction; matched-rank controls prevent a strong localization claim |
 
 ## Environment
 
@@ -156,6 +157,43 @@ All 38 exhaustive length-3 errors occur at the final position and are preserved 
 
 The checkpoint meets the written competence floor for preliminary extraction: lengths 1-2 are exact, length-3 metrics are recorded, sampled positions 0-3 exceed 99%, and `break99=4`. It is not a clean length-generalization result. The curriculum reached only length 5 of the nominal 64, so the frontier still conflates incomplete optimization/curriculum progression with extrapolation. Any mechanism claim must be explicitly scoped to this trained checkpoint and its finite competent domain.
 
+## Clean-Clone Pipeline Verification
+
+Commit `1daeb3ae060e314e2d7544c980749f538ce2c6b4` was cloned into an isolated temporary directory. The clone contained the registered checkpoint with SHA-256 `59d44cc12497c74ded46bbd92ca536d762c166c281cd6069f73eb01b707272fb`; the committed model, training, and evaluator source hashes exactly match the run manifest. All 19 pre-experiment tests passed, and a fresh canonical G4 run reproduced SHA-256 `7c6da0429fd818f3a39ad0d661a59f1c4c7acc99e237e4227805145cd2b10eb7`. G6 therefore passes. The verification record is `runs/g6_verification.json`.
+
+## Frozen Residual-State Experiment
+
+Before activation fitting, every A5 product's 60 ordered factorizations was hash-partitioned into 30 discovery, 10 alignment-selection, 10 causal-evaluation, and 10 reserved pairs. The 60 context elements received an independent 30/10/10/10 split. The partition SHA-256 is `d1dd3ff7dafdb1f80296f95b8072b6aada36ae15a71cc22d075d5bfd4d3c3745`.
+
+The product alignment was fitted only on discovery data and selected only on alignment-selection data. It selected rank 48 of residual width 64, or 75%, with 79.0% selection accuracy. The alignment artifact was frozen at SHA-256 `3a29bc36788d7c8788121d51a4d3bf02c637e781e0b70964b866d0f057de0562` before any causal-evaluation activation was read. Its held-out causal-partition probe accuracy is 79.833%. This is a near-full-rank projector and cannot support a narrow localization claim.
+
+The frozen causal set has one intervention for each ordered pair of distinct base and source products, totaling 3,540 interventions. The expected symbolic output is `(a_base, z_source, z_source*c_base)`. Results separate the two changed positions:
+
+| Outcome | Position 1 | Position 2 |
+|---|---:|---:|
+| Product projector exact IIA | 3,537/3,540 = 0.999153 | 0/3,540 = 0.0 |
+| Competence-conditioned exact IIA | 0.999152 | 0.0 |
+| Fixed batch 0 exact IIA | 0.999430 | 0.0 |
+| Fixed batch 1 exact IIA | 0.998880 | 0.0 |
+| Whole-residual diagnostic | 1.0 | 0.0 |
+| Product-space orthogonal complement | 0.0 | 0.0 |
+| Matched-rank random mean | 0.763799 | 0.0 |
+| Matched-rank random maximum | 0.921751 | 0.0 |
+
+The product patch changes exactly position one on all 3,540 interventions. Its mean position-one expected-class logit rises by `34.8588`, and the expected-class margin rises by `44.3830`. At position two, the expected-class logit changes by only `-0.0175`, the expected margin changes by `0.0339`, and no argmax changes. Same-product sequence specificity is `0.998333`; base-to-base no-op specificity is `1.0`.
+
+These results support three separate conclusions:
+
+- **H_state representation: partial support.** Ordered product is held-out decodable, but only at 79.833% with a near-full-rank projector. Local-token decoding is stronger at 99.167% and rank 59.
+- **H_state causal use at position one: partial support.** The product projector almost exactly sets the position-one output and the orthogonal complement does not, but the true-minus-best-matched-control gap is only `0.0774`, below the registered `0.30` strong-support gate.
+- **H_route through this intervention: rejected.** The registered prediction that `resid_pre1@1` supplies `z` to position two receives 0/3,540 exact agreement and a bootstrap interval `[0,0]`; both fixed batches agree. This rejects the specific projected dependency, not every possible representation or route.
+
+Whole-residual transplantation is reported only as a diagnostic. Its position-two failure is not used to reject the semantic-state hypothesis. No result is described as Fourier structure.
+
+The serialized hierarchical classifier conservatively labels `H_route` as `no_demonstrated_dependency` because its falsification branch requires strong `H_state` localization, which the matched-control gap did not establish. The direct 0/3,540 outcome nevertheless rejects the narrower registered claim that this frozen projected intervention propagates through the proposed route. Both labels are preserved rather than revising the preregistered classifier after observing results.
+
+The complete result and provenance are in `runs/a5_l2_seed0/resid_pre1_causal_results.json` and `runs/a5_l2_seed0/resid_pre1_manifest.json`. Retrospective behavior was separately persisted in `runs/a5_l2_seed0/behavioral_diagnostics.json`; it reproduces all 38 length-three errors and the previously reported position-four statistics and is explicitly not prospective evidence.
+
 ## Next Gate
 
-G5 remains optional. The next research action is to freeze discovery, alignment-validation, causal-test, and prospective-failure partitions for this checkpoint before inspecting activations. Initial discovery should target a residual group-valued prefix or segment state. Fourier structure requires held-out equivariance, held-out compositionality, and changed-case causal agreement; Hillis-Steele remains a negative control. No additional training run or seed sweep is justified yet.
+G5 remains optional. The next research action is to revise the candidate dependency, not tune the rejected projector on causal data. The untouched reserved split remains available for one newly frozen confirmation after a revised route is developed only from discovery and alignment-selection evidence. Fourier structure still requires held-out equivariance, held-out compositionality, and changed-case causal agreement; no Fourier claim, additional training run, or seed sweep is justified yet.

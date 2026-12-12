@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "experiment_id": "a2-g9-a5-resid-pre1-001",
+  "date": "2026-12-09",
+  "source_revision": "1daeb3ae060e314e2d7544c980749f538ce2c6b4",
+  "checkpoint_sha256": "59d44cc12497c74ded46bbd92ca536d762c166c281cd6069f73eb01b707272fb",
+  "commands": {
+    "freeze_partitions": "conda run -n robocasa python expressivity-theory/a5_residual_experiment.py freeze-partitions --checkpoint research/a2/runs/a5_l2_seed0/A5_L2_d64_T64_s0.pt --output research/a2/runs/a5_l2_seed0/resid_pre1_partitions.json --namespace a2-a5-l2-seed0-resid-pre1-v1",
+    "fit_alignments": "conda run -n robocasa python expressivity-theory/a5_residual_experiment.py fit-alignments --config research/a2/configs/a5_resid_pre1.json --output research/a2/runs/a5_l2_seed0/resid_pre1_alignment_report.json --alignments-output research/a2/runs/a5_l2_seed0/resid_pre1_alignments.npz",
+    "causal_evaluation": "conda run -n robocasa python expressivity-theory/a5_residual_experiment.py run --config research/a2/configs/a5_resid_pre1.json --output research/a2/runs/a5_l2_seed0/resid_pre1_causal_results.json",
+    "retrospective_diagnostics": "conda run -n robocasa python expressivity-theory/a5_residual_experiment.py diagnose --checkpoint research/a2/runs/a5_l2_seed0/A5_L2_d64_T64_s0.pt --output research/a2/runs/a5_l2_seed0/behavioral_diagnostics.json --batch-size 1024"
+  },
+  "hashes_sha256": {
+    "analysis_source": "4e03564fa0c1145006af7cd51472eba996a6465a42962f5ca8eefb15c2757b4e",
+    "config": "f01692c19a667b1bca1b05e5462c1120865cc6d287a7d950225e5cb3dbb945d5",
+    "partitions": "d1dd3ff7dafdb1f80296f95b8072b6aada36ae15a71cc22d075d5bfd4d3c3745",
+    "alignment_report": "28b93bc5938bac36ac65c79f637f609ae8fca5611f5f0fb2d3e5bdbb0230ad10",
+    "alignment_artifact": "3a29bc36788d7c8788121d51a4d3bf02c637e781e0b70964b866d0f057de0562",
+    "causal_results": "58bd1c4eb262b49d8c8996896d82843149a8f750b79dab4e9fff2b5212263a06",
+    "behavioral_diagnostics": "0b255667dbf1f50e4997551f2d0a1dcd01dd4b08dd7001677bc7f231446a869b"
+  },
+  "partition_freeze": {
+    "factorizations_per_product": {"discovery": 30, "alignment_selection": 10, "causal_evaluation": 10, "reserved": 10},
+    "independent_context_counts": {"discovery": 30, "alignment_selection": 10, "causal_evaluation": 10, "reserved": 10},
+    "causal_interventions": 3540,
+    "same_product_controls": 600,
+    "competence_conditioned_interventions": 3538
+  },
+  "outcome": {
+    "product_probe_alignment_selection_accuracy": 0.79,
+    "product_probe_causal_partition_accuracy": 0.7983333333333333,
+    "product_projector_rank": 48,
+    "residual_width": 64,
+    "product_projector_rank_fraction": 0.75,
+    "position_1_exact_iia": 0.9991525423728813,
+    "position_1_exact_count": 3537,
+    "position_2_exact_iia": 0.0,
+    "position_2_exact_count": 0,
+    "same_product_specificity": 0.9983333333333333,
+    "base_to_base_noop_specificity": 1.0,
+    "matched_rank_random_position_1_mean": 0.7637994350282485,
+    "matched_rank_random_position_1_max": 0.9217514124293785,
+    "true_minus_best_matched_control_position_1": 0.07740112994350279,
+    "whole_residual_position_1_iia": 1.0,
+    "whole_residual_position_2_iia": 0.0,
+    "orthogonal_complement_position_1_iia": 0.0,
+    "orthogonal_complement_position_2_iia": 0.0
+  },
+  "decision": {
+    "H_state_representation": "partial support: held-out product decoding is 79.83% but requires a near-full-rank 48/64 projector",
+    "H_state_causal": "partial support: the projector almost exactly sets position one, but misses the registered 0.30 matched-control gap",
+    "H_route": "the registered projected dependency is rejected: position two never changes and has 0/3540 exact agreement with z_source*x2_base",
+    "scope": "The result does not exclude another linear, nonlinear, distributed, or position-specific group representation or another downstream route."
+  },
+  "runtime_notes": [
+    "Whole-residual patching is interpreted only as a diagnostic baseline.",
+    "NumPy emitted matmul floating-point warnings while constructing random orthogonal projectors; all serialized metrics are finite and no NaN or infinity occurs in the result artifact.",
+    "The reserved split was not read during discovery, alignment selection, or this causal evaluation."
+  ]
+}
