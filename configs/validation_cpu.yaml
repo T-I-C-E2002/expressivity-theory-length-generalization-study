@@ -1,0 +1,39 @@
+# Minimal CPU validation of decision D1 (Q2_Q3_PLAN.md section 5), preregistered as
+# q2q3-validation-cpu-001 in docs/a2/experiment_log.jsonl. Not the Phase 1 grid: smaller,
+# 100k-step budget, 3 seeds. Worst case about 2.2 h on 8 M3 CPU workers.
+#   caffeinate -is python -m gwp.sweep configs/validation_cpu.yaml --cpu-workers 8
+#   python scripts/validation_report.py
+name: validation_cpu
+base:
+  d: 64
+  H: 4
+  dmlp: 512
+  pos: rope
+  Ttest: 32
+  steps: 100000
+  B: 64
+  lr: 0.002
+  wd: 0.01
+  schedule: cosine
+  warmup_steps: 200
+  curric: 0
+  eval_every: 1000
+  track_size: 2048
+  patience: 20000
+  min_delta: 0.001
+  checkpoint_every: 5000
+  log_every: 1000
+  eval_batches: 8
+  eval_batch_size: 256
+grids:
+  # A5 past its depth: 2^L < T. Positions >= 2^L are trained but should stay near chance.
+  - base: {group: A5}
+    grid: {L: [2], T: [8, 16], seed: [0, 1, 2]}
+  - base: {group: A5, L: 3, T: 16}
+    grid: {seed: [0, 1, 2]}
+  # Control: depth suffices (2^3 = 8 = T), so every trained position should be learned.
+  - base: {group: A5, L: 3, T: 8}
+    grid: {seed: [0, 1, 2]}
+  # Group contrast: solvable S3 should exceed 2^L.
+  - base: {group: S3, L: 2, T: 16}
+    grid: {seed: [0, 1, 2]}
