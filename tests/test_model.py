@@ -1,13 +1,6 @@
-import sys
-from pathlib import Path
-
 import torch
 
-
-MODEL_CODE = Path(__file__).resolve().parents[3] / "expressivity-theory"
-sys.path.insert(0, str(MODEL_CODE))
-
-from model import Transformer, cache_hooks  # noqa: E402
+from gwp.model import Transformer, cache_hooks
 
 
 HOOKS = [

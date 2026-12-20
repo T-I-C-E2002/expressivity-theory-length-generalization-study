@@ -1,13 +1,6 @@
-import sys
-from pathlib import Path
-
 import numpy as np
 
-
-GROUP_CODE = Path(__file__).resolve().parents[3] / "expressivity-theory"
-sys.path.insert(0, str(GROUP_CODE))
-
-from evaluate_group_checkpoint import _batches  # noqa: E402
+from gwp.evaluate import _batches
 
 
 def test_batches_stream_complete_domain():

@@ -1,4 +1,8 @@
-"""Dependency-light finite-group prefix reference implementations."""
+"""Dependency-light finite-group prefix reference implementations.
+
+Elements are permutation tuples, composed with the same apply-left-then-right rule as
+gwp.groups. These references are what extracted programs and predictions are checked against.
+"""
 
 from __future__ import annotations
 
@@ -46,6 +50,8 @@ def make_group(name: str) -> tuple[Element, ...]:
         return tuple(permutations(range(3)))
     if name == "A5":
         return tuple(p for p in permutations(range(5)) if permutation_parity(p) == 0)
+    if name == "S5":
+        return tuple(permutations(range(5)))
     raise ValueError(f"unknown group: {name}")
 
 

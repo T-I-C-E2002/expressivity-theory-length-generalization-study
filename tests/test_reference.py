@@ -4,19 +4,19 @@ from itertools import product
 
 import pytest
 
-from a2calibration.group_prefix import compose
-from a2calibration.group_prefix import configurable_stride_scan
-from a2calibration.group_prefix import dependency_positions
-from a2calibration.group_prefix import hillis_steele
-from a2calibration.group_prefix import identity
-from a2calibration.group_prefix import inverse
-from a2calibration.group_prefix import make_group
-from a2calibration.group_prefix import represented_offsets
-from a2calibration.group_prefix import sequential_prefix
-from a2calibration.group_prefix import truncated_scan_counterexample
+from gwp.reference import compose
+from gwp.reference import configurable_stride_scan
+from gwp.reference import dependency_positions
+from gwp.reference import hillis_steele
+from gwp.reference import identity
+from gwp.reference import inverse
+from gwp.reference import make_group
+from gwp.reference import represented_offsets
+from gwp.reference import sequential_prefix
+from gwp.reference import truncated_scan_counterexample
 
 
-@pytest.mark.parametrize("name", ["Z2", "S3", "A5"])
+@pytest.mark.parametrize("name", ["Z2", "S3", "A5", "S5"])
 def test_group_laws(name: str) -> None:
     group = make_group(name)
     e = identity(len(group[0]))
@@ -33,7 +33,7 @@ def test_group_laws(name: str) -> None:
         for right in group:
             assert compose(left, right) in group_set
 
-    triples = product(group, repeat=3) if name != "A5" else product(group[:8], repeat=3)
+    triples = product(group, repeat=3) if len(group) < 60 else product(group[:8], repeat=3)
     for first, second, third in triples:
         assert compose(compose(first, second), third) == compose(
             first, compose(second, third)
@@ -93,3 +93,21 @@ def test_dependency_lattice() -> None:
     assert dependency_positions(layer=1, position=2, total_layers=3) == [2, 4, 6, 8]
     assert dependency_positions(layer=2, position=2, total_layers=3) == [2, 6]
     assert dependency_positions(layer=3, position=2, total_layers=3) == [2]
+
+
+@pytest.mark.parametrize("name", ["Z2", "S3", "A5", "S5"])
+def test_reference_agrees_with_training_tables(name: str) -> None:
+    """gwp.reference and gwp.groups must index the same group with the same product."""
+    import numpy as np
+
+    from gwp.groups import get_group
+
+    table, ident, elements, sign = get_group(name)
+    if name == "Z2":
+        elements = list(make_group("Z2"))
+    assert len(elements) == len(make_group(name))
+    index = {element: i for i, element in enumerate(elements)}
+    for i, left in enumerate(elements):
+        for j, right in enumerate(elements):
+            assert table[i, j] == index[compose(left, right)]
+    assert elements[ident] == identity(len(elements[0]))

@@ -1,4 +1,9 @@
-"""Stream exact finite-group checkpoint evaluation over bounded lengths."""
+"""Stream exact finite-group checkpoint evaluation over bounded lengths.
+
+    python -m gwp.evaluate --checkpoint run.pt --output eval.json --lengths 1 2 3
+
+Accepts schema-1 checkpoints (bartu-experiment) and schema-2 checkpoints (gwp.train).
+"""
 
 import argparse
 import hashlib
@@ -10,8 +15,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from groups import get_group, prefix_products, run
-from model import Transformer
+from gwp.groups import get_group, prefix_products, run
+from gwp.train import build_model, resolve_device
 
 
 def _batches(iterable, batch_size):
@@ -28,26 +33,22 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def evaluate(checkpoint_path, lengths, batch_size, max_counterexamples=100):
-    checkpoint_path = Path(checkpoint_path).expanduser().resolve()
+def load_checkpoint_model(checkpoint_path, device="cpu"):
+    """Return (model in eval mode, checkpoint dict) for a schema-1 or schema-2 checkpoint."""
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-    if checkpoint.get("schema_version") != 1 or "model_state" not in checkpoint:
-        raise ValueError("expected a complete schema-version-1 checkpoint")
+    if checkpoint.get("schema_version") not in (1, 2) or "model_state" not in checkpoint:
+        raise ValueError("expected a complete schema-version-1 or -2 checkpoint")
+    model = build_model(checkpoint["config"])
+    model.load_state_dict(checkpoint["model_state"])
+    return model.to(resolve_device(device)).eval(), checkpoint
+
+
+def evaluate(checkpoint_path, lengths, batch_size, max_counterexamples=100, device="cpu"):
+    checkpoint_path = Path(checkpoint_path).expanduser().resolve()
+    model, checkpoint = load_checkpoint_model(checkpoint_path, device)
     config = checkpoint["config"]
     table, identity, _, _ = get_group(config["group"])
     group_size = len(table)
-    model = Transformer(
-        group_size + 1,
-        group_size,
-        d=config["d"],
-        L=config["L"],
-        H=config["H"],
-        d_mlp=config["dmlp"],
-        max_T=max(config["Ttest"], config["T"]) + 1,
-        pos=config["pos"],
-    )
-    model.load_state_dict(checkpoint["model_state"])
-    model.eval()
 
     results = {}
     with torch.no_grad():
@@ -61,10 +62,10 @@ def evaluate(checkpoint_path, lengths, batch_size, max_counterexamples=100):
             domain = itertools.product(range(group_size), repeat=length)
             for inputs in _batches(domain, batch_size):
                 targets = prefix_products(inputs, table, identity)
-                logits = run(model, torch.from_numpy(inputs))
+                logits = run(model, torch.from_numpy(inputs).to(model.emb.weight.device))
                 if not torch.isfinite(logits).all():
                     raise ValueError(f"nonfinite logits at length {length}")
-                predictions = logits.argmax(dim=-1).numpy()
+                predictions = logits.argmax(dim=-1).cpu().numpy()
                 correct = predictions == targets
                 correct_cells += correct.sum(axis=0)
                 correct_sequences += int(correct.all(axis=1).sum())
@@ -104,6 +105,7 @@ def evaluate(checkpoint_path, lengths, batch_size, max_counterexamples=100):
         "group": config["group"],
         "group_size": group_size,
         "batch_size": batch_size,
+        "device": str(model.emb.weight.device),
         "lengths": results,
     }
 
@@ -115,6 +117,7 @@ def main():
     parser.add_argument("--lengths", type=int, nargs="+", default=[1, 2, 3])
     parser.add_argument("--batch-size", type=int, default=1024)
     parser.add_argument("--max-counterexamples", type=int, default=100)
+    parser.add_argument("--device", default="cpu")
     args = parser.parse_args()
     if any(length < 1 for length in args.lengths):
         raise ValueError("evaluation lengths must be positive")
@@ -127,6 +130,7 @@ def main():
         args.lengths,
         args.batch_size,
         args.max_counterexamples,
+        args.device,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.output.with_suffix(args.output.suffix + ".tmp")
