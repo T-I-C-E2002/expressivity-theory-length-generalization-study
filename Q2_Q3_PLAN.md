@@ -36,6 +36,18 @@ Positioning against Li et al.: their models have more depth than the input needs
 
 ## 4. Phase 0: GPU infrastructure (week 1)
 
+**Status (2026-12-21).** Implemented on `q2-q3` in `src/gwp/` with 39 passing tests on CPU and MPS. The two CUDA tests and the A100 benchmark still need a CUDA machine (README, "Phase 0 on an A100 machine"). With default flags, CPU training is bit-identical to `bartu-experiment`'s `groups.py`.
+
+| Task | Status |
+|---|---|
+| 0.1 Device support | Done. CPU/MPS agreement tested locally; CPU/CUDA agreement is `test_cuda_run_matches_cpu_closely`, still to run. |
+| 0.2 Determinism | Done. CUDA resume equivalence is `test_cuda_resume_is_exact`, still to run. |
+| 0.3 Sweep launcher | Done. The 20-run smoke sweep completes and `--verify` reports the registry consistent. |
+| 0.4 Benchmark | Done as code; the A100 measurement is still to run. It prices `configs/phase1.yaml` (2,280 runs). |
+| 0.5 Stopping rule | Done. `--eval-every 1000 --patience 20000 --min-delta 0.001` on a fixed in-distribution set. |
+
+Open choice for Phase 1: with the cosine schedule, a run that stops on the plateau rule stops before its learning rate has decayed. `--schedule constant` avoids that mismatch. `configs/phase1.yaml` keeps cosine, matching the legacy runs; decide before launch.
+
 | Task | Detail | Done when |
 |---|---|---|
 | 0.1 Device support | Add `--device` to `groups.py`, move the model, batches and RoPE caches to it. Keep the CPU path bit-identical. | Existing 19 tests pass; one A₅ L2 run gives matching per-position accuracy on CPU and GPU within sampling error. |
