@@ -273,6 +273,7 @@ def train(a):
     Tcur = a.Tcur0 if a.curric else a.T
     log = []
     eval_log = []
+    timing = []  # [step, seconds since the run began], at every log step
     best_acc = np.zeros(a.T)
     last_improved = 0
     elapsed_before = 0.0
@@ -301,6 +302,7 @@ def train(a):
         Tcur = saved["Tcur"]
         log = saved["log"]
         eval_log = saved["eval_log"]
+        timing = saved["timing"]
         best_acc = np.asarray(saved["plateau"]["best_acc"])
         last_improved = saved["plateau"]["last_improved"]
         elapsed_before = saved["elapsed_secs"]
@@ -347,6 +349,7 @@ def train(a):
                 "Tcur": Tcur,
                 "log": log,
                 "eval_log": eval_log,
+                "timing": timing,
                 "plateau": {"best_acc": best_acc.tolist(), "last_improved": last_improved},
                 "stop_reason": stop_reason,
                 "elapsed_secs": elapsed_before + time.time() - started,
@@ -397,6 +400,8 @@ def train(a):
                     "lr": lr,
                 }
             )
+            # loss.item() above synchronizes the device, so this time is accurate.
+            timing.append([step, elapsed_before + time.time() - started])
             print(
                 step,
                 f"loss {loss.item():.4f} acc {accuracy.mean():.3f} "
@@ -466,6 +471,7 @@ def train(a):
         ),
         "log": log,
         "eval_log": eval_log,
+        "timing": timing,
         "secs": elapsed,
         "max_rss": max_rss,
         "max_rss_unit": "bytes" if os.uname().sysname == "Darwin" else "KiB",
