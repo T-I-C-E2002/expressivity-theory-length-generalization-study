@@ -1,0 +1,64 @@
+# Phase 1 (Q2_Q3_PLAN.md section 5): the clean training grid. Register the section 5
+# predictions in the experiment log before launching. Step budget and patience follow
+# Phase 0.5; revisit them after the Phase 0.4 benchmark.
+#   python -m gwp.sweep configs/phase1.yaml --dry-run
+#   python -m gwp.sweep configs/phase1.yaml --gpus 0,1,2,3 --per-gpu 8
+name: phase1
+base:
+  d: 64
+  H: 4
+  dmlp: 512
+  pos: rope
+  Ttest: 128
+  steps: 200000
+  B: 64
+  lr: 0.002
+  wd: 0.01
+  schedule: cosine
+  warmup_steps: 200
+  curric: 0
+  eval_every: 1000
+  track_size: 2048
+  patience: 20000
+  min_delta: 0.001
+  checkpoint_every: 5000
+  log_every: 1000
+  eval_batches: 8
+  eval_batch_size: 256
+grids:
+  # Main grid: fixed training length, no curriculum. 4 x 6 x 4 x 10 = 960 runs.
+  - grid:
+      group: [Z2, S3, A5, S5]
+      L: [1, 2, 3, 4, 5, 6]
+      T: [8, 16, 32, 64]
+      seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  # Curriculum that must finish: same settings with the curriculum on. At analysis time
+  # a run only counts if Tcur_final == T. 960 runs.
+  - base:
+      curric: 1
+      Tcur0: 2
+    grid:
+      group: [Z2, S3, A5, S5]
+      L: [1, 2, 3, 4, 5, 6]
+      T: [8, 16, 32, 64]
+      seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  # Width: does a wider layer compose more than two blocks? A5 only. 320 runs, 40 of
+  # which coincide with the main grid (d 64, dmlp 512) and are not repeated.
+  - base:
+      group: A5
+    grid:
+      L: [2, 3]
+      d: [64, 128]
+      dmlp: [128, 512, 2048, 4096]
+      T: [16, 32]
+      seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  # Positional encoding: learned (trained at random offsets, as in the legacy runs) and
+  # none. A5 only. 80 runs.
+  - base:
+      group: A5
+      offset: 1
+    grid:
+      pos: [learned, none]
+      L: [2, 3]
+      T: [16, 32]
+      seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]

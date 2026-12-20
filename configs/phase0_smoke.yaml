@@ -1,0 +1,33 @@
+# Phase 0.3 check: 20 tiny runs that finish in seconds on CPU or GPU.
+#   python -m gwp.sweep configs/phase0_smoke.yaml --cpu-workers 4
+#   python -m gwp.sweep configs/phase0_smoke.yaml --verify
+name: phase0_smoke
+base:
+  d: 16
+  H: 2
+  dmlp: 32
+  Ttest: 12
+  steps: 60
+  B: 16
+  lr: 0.003
+  curric: 0
+  warmup_steps: 10
+  checkpoint_every: 20
+  log_every: 20
+  eval_every: 10
+  track_size: 64
+  eval_batches: 1
+  eval_batch_size: 64
+grids:
+  - grid:
+      group: [Z2, S3]
+      L: [1, 2]
+      T: [4, 8]
+      seed: [0, 1]
+  - base:
+      group: A5
+      L: 1
+      T: 4
+      patience: 20
+    grid:
+      seed: [0, 1, 2, 3]
