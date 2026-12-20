@@ -1,3 +1,13 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.DS_Store
+__MACOSX/
+
+# Checkpoints, activations and run outputs live outside git.
+# They are referenced by path and SHA-256 in artifacts/registry.jsonl.
+artifacts/*
+!artifacts/registry.jsonl
+runs/
+*.pt
+*.npz
