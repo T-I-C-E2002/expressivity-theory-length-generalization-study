@@ -4,6 +4,7 @@
     python -m gwp.sweep configs/phase1.yaml --gpus 0,1,2,3 --per-gpu 8
     python -m gwp.sweep configs/phase0_smoke.yaml --cpu-workers 4
     python -m gwp.sweep configs/phase1.yaml --verify
+    python -m gwp.sweep configs/phase1.yaml --gpus 0 --filter '^A5_L[23]_.*_T(8|16|32)_'
 
 A sweep file has a `name`, shared `base` arguments and a list of `grids`. Each grid may
 override `base` and lists values whose cartesian product gives runs. Keys are gwp.train flags
@@ -18,6 +19,7 @@ import hashlib
 import itertools
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -89,6 +91,14 @@ def expand(spec):
     return runs
 
 
+def select(runs, pattern):
+    """Keep the runs whose name matches the regular expression (all runs if it is empty)."""
+    if not pattern:
+        return runs
+    regex = re.compile(pattern)
+    return {name: run_args for name, run_args in runs.items() if regex.search(name)}
+
+
 def run_state(run_dir, name):
     result = run_dir / f"{name}.json"
     if result.exists() and json.loads(result.read_text()).get("status") == "completed":
@@ -121,16 +131,18 @@ def append_registry(registry, entry):
         handle.write(json.dumps(entry, sort_keys=True) + "\n")
 
 
-def registry_entry(sweep_name, run_dir, name, run_args, returncode, seconds):
+def registry_entry(sweep_name, run_dir, name, run_args, returncode, seconds,
+                   interrupted=False):
     checkpoint = run_dir / f"{name}.pt"
     result = run_dir / f"{name}.json"
     completed = returncode == 0 and run_state(run_dir, name) == "done"
+    status = "completed" if completed else "interrupted" if interrupted else "failed"
     entry = {
         "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "sweep": sweep_name,
         "name": name,
         "args_sha256": sha256_json(run_args),
-        "status": "completed" if completed else "failed",
+        "status": status,
         "returncode": returncode,
         "wall_secs": round(seconds, 3),
         "checkpoint": str(checkpoint) if checkpoint.exists() else None,
@@ -171,10 +183,11 @@ def launch(spec, runs, run_dir, registry, slots, limit=None, poll=1.0):
     active = {}
     counts = Counter()
 
-    def finish(slot, process, name, run_args, handle, started):
+    def finish(slot, process, name, run_args, handle, started, interrupted=False):
         handle.close()
         entry = registry_entry(
-            spec["name"], run_dir, name, run_args, process.returncode, time.time() - started
+            spec["name"], run_dir, name, run_args, process.returncode,
+            time.time() - started, interrupted,
         )
         append_registry(registry, entry)
         counts[entry["status"]] += 1
@@ -212,7 +225,7 @@ def launch(spec, runs, run_dir, registry, slots, limit=None, poll=1.0):
             process.send_signal(signal.SIGTERM)
         for slot, (process, *rest) in list(active.items()):
             process.wait()
-            finish(slot, process, *rest)
+            finish(slot, process, *rest, interrupted=True)
         raise
     return counts
 
@@ -252,17 +265,27 @@ def main(argv=None):
     ap.add_argument("--registry", type=Path, default=None,
                     help="default: <root>/registry.jsonl")
     ap.add_argument("--limit", type=int, help="launch at most N unfinished runs")
+    ap.add_argument("--filter", default="",
+                    help="only runs whose name matches this regular expression")
     ap.add_argument("--dry-run", action="store_true", help="list runs and their state only")
     ap.add_argument("--verify", action="store_true", help="check the registry against disk")
     args = ap.parse_args(argv)
 
+    def stop_on_sigterm(signum, frame):
+        raise KeyboardInterrupt
+
+    # SIGTERM (e.g. from a notebook's stop cell) shuts down like Ctrl-C: active runs are
+    # stopped, registered as interrupted, and resume on the next launch.
+    signal.signal(signal.SIGTERM, stop_on_sigterm)
     spec = yaml.safe_load(args.sweep.read_text())
-    runs = expand(spec)
+    all_runs = expand(spec)
+    runs = select(all_runs, args.filter)
     sweep_dir = args.root / "sweeps" / spec["name"]
     run_dir = sweep_dir / "runs"
     registry = args.registry or args.root / "registry.jsonl"
     states = Counter(run_state(run_dir, name) for name in runs)
-    print(f"{spec['name']}: {len(runs)} runs ({dict(states)})", flush=True)
+    selected = f" (filter matches {len(runs)} of {len(all_runs)})" if args.filter else ""
+    print(f"{spec['name']}: {len(runs)} runs{selected} ({dict(states)})", flush=True)
 
     if args.verify:
         problems = verify(spec, runs, run_dir, registry)
@@ -280,14 +303,17 @@ def main(argv=None):
             "sweep": spec["name"],
             "sweep_file": str(args.sweep.resolve()),
             "sweep_file_sha256": sha256_file(args.sweep),
-            "runs": {name: to_argv(run_args) for name, run_args in runs.items()},
+            "runs": {name: to_argv(run_args) for name, run_args in all_runs.items()},
         },
         indent=2, sort_keys=True,
     ) + "\n")
     slots = slots_from(args)
     if not slots:
         raise ValueError("no run slots: give --gpus or --cpu-workers >= 1")
-    counts = launch(spec, runs, run_dir, registry, slots, args.limit)
+    try:
+        counts = launch(spec, runs, run_dir, registry, slots, args.limit)
+    except KeyboardInterrupt:
+        return 130
     print(f"finished: {dict(counts)}", flush=True)
     return 1 if counts.get("failed") else 0
 

@@ -108,3 +108,41 @@ def test_failed_runs_are_registered_as_failed(tmp_path):
     assert counts == {"failed": 1}
     entry = json.loads(registry.read_text().splitlines()[-1])
     assert entry["status"] == "failed" and entry["returncode"] != 0
+
+
+def test_filter_selects_runs_by_name():
+    runs = sweep.expand(yaml.safe_load((CONFIGS / "phase1.yaml").read_text()))
+    subset = sweep.select(runs, r"^A5_L[23]_d64_m512_T(8|16|32)_rope_c0_s[0-4]$")
+    assert len(subset) == 2 * 3 * 5
+    assert sweep.select(runs, "") is runs
+
+
+def test_sigterm_stops_runs_as_interrupted_and_they_resume(tmp_path):
+    import os
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    spec = {**TINY, "name": "slow",
+            "base": {**TINY["base"], "steps": 100000, "checkpoint_every": 50}}
+    sweep_file = tmp_path / "slow.yaml"
+    sweep_file.write_text(yaml.safe_dump(spec))
+    run_dir = tmp_path / "sweeps" / "slow" / "runs"
+    env = dict(os.environ, PYTHONPATH=str(sweep.SRC))
+    process = subprocess.Popen(
+        [sys.executable, "-m", "gwp.sweep", str(sweep_file), "--cpu-workers", "3",
+         "--root", str(tmp_path)],
+        env=env, start_new_session=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )
+    deadline = time.time() + 60
+    while len(list(run_dir.glob("*.pt"))) < 3 and time.time() < deadline:
+        time.sleep(0.2)
+    os.killpg(process.pid, signal.SIGTERM)
+    output, _ = process.communicate(timeout=60)
+    assert process.returncode == 130, output
+    entries = [json.loads(line) for line in (tmp_path / "registry.jsonl").read_text().splitlines()]
+    assert len(entries) == 3 and {entry["status"] for entry in entries} == {"interrupted"}
+    runs = sweep.expand(spec)
+    assert {sweep.run_state(run_dir, name) for name in runs} == {"resume"}

@@ -45,6 +45,7 @@ Positioning against Li et al.: their models have more depth than the input needs
 | 0.3 Sweep launcher | Done. The 20-run smoke sweep completes and `--verify` reports the registry consistent. |
 | 0.4 Benchmark | Done as code; the A100 measurement is still to run. It prices `configs/phase1.yaml` (2,280 runs). |
 | 0.5 Stopping rule | Done. `--eval-every 1000 --patience 20000 --min-delta 0.001` on a fixed in-distribution set. |
+| 0.6 Colab notebook | Done. `notebooks/colab_a100.ipynb` runs 0.1–0.4 on one A100 and Phase 1 in stages (`--filter`), with all artifacts on Google Drive. |
 
 Open choice for Phase 1: with the cosine schedule, a run that stops on the plateau rule stops before its learning rate has decayed. `--schedule constant` avoids that mismatch. `configs/phase1.yaml` keeps cosine, matching the legacy runs; decide before launch.
 

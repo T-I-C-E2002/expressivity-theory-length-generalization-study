@@ -22,6 +22,13 @@ pip install -e ".[test]"      # or run everything with PYTHONPATH=src
 pytest                        # CUDA tests run only where CUDA is available
 ```
 
+## On Colab (one A100)
+
+[notebooks/colab_a100.ipynb](notebooks/colab_a100.ipynb) runs the Phase 0 checks and Phase 1 in stages, saving everything to Google Drive so a disconnect only pauses it. Open it in Colab once `q2-q3` is on GitHub:
+https://colab.research.google.com/github/T-I-C-E2002/expressivity-theory-length-generalization-study/blob/q2-q3/notebooks/colab_a100.ipynb
+
+Without pushing, upload `notebooks/colab_a100.ipynb` to Colab, upload a zip made with `git archive --format=zip -o gwp-q2-q3.zip q2-q3` to Drive, and set `CODE_ZIP` in cell 1. Edit the notebook through `scripts/make_colab_notebook.py`.
+
 ## Phase 0 on an A100 machine
 
 ```bash
