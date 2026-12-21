@@ -1,0 +1,53 @@
+{
+ "experiment_id": "q2q3-g11-k2-onehot-t6-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L2_d64_m512_T8_rope_c0_s0.pt",
+ "t": 6,
+ "predictions": {
+  "G1_interval_outputs": {
+   "positions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "field": "neither",
+   "op": "<=",
+   "bound": 0.1
+  },
+  "G2_included_factors": {
+   "positions": [
+    1,
+    2,
+    4,
+    5,
+    6
+   ],
+   "field": "correct",
+   "op": ">=",
+   "bound": 0.9
+  },
+  "G3_dropped_partition_low": {
+   "positions": [
+    0,
+    3
+   ],
+   "field": "correct",
+   "op": ">=",
+   "bound": 0.7,
+   "aggregate": "sum"
+  },
+  "G3_dropped_partition_high": {
+   "positions": [
+    0,
+    3
+   ],
+   "field": "correct",
+   "op": "<=",
+   "bound": 1.3,
+   "aggregate": "sum"
+  }
+ }
+}

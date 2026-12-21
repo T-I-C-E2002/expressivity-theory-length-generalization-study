@@ -1,0 +1,51 @@
+{
+ "experiment_id": "q2q3-tracr-calibration-002-true",
+ "checkpoint": null,
+ "t": 3,
+ "variables": [
+  {
+   "name": "P01@1",
+   "hook": "resid_post0",
+   "pos": 1,
+   "interval": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "W23@3",
+   "hook": "resid_post0",
+   "pos": 3,
+   "interval": [
+    2,
+    3
+   ]
+  }
+ ],
+ "route": [
+  "P01@1",
+  "W23@3"
+ ],
+ "seeds": {
+  "fit": 47000,
+  "select": 47001,
+  "random": 47002,
+  "batches": [
+   [
+    47010,
+    47011,
+    47012,
+    47013
+   ],
+   [
+    47020,
+    47021,
+    47022,
+    47023
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

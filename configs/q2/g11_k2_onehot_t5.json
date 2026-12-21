@@ -1,0 +1,20 @@
+{
+ "experiment_id": "q2q3-g11-k2-onehot-t5-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L2_d64_m512_T8_rope_c0_s0.pt",
+ "t": 5,
+ "predictions": {
+  "G0_inside_coverage": {
+   "positions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "field": "correct",
+   "op": ">=",
+   "bound": 0.95
+  }
+ }
+}

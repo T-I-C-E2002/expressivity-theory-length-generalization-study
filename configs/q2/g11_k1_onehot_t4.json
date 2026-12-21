@@ -1,0 +1,38 @@
+{
+ "experiment_id": "q2q3-g11-k1-onehot-t4-001",
+ "checkpoint": "artifacts/a5_l2_seed0/A5_L2_d64_T64_s0.pt",
+ "t": 4,
+ "predictions": {
+  "G1_interval_outputs": {
+   "positions": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "field": "neither",
+   "op": "<=",
+   "bound": 0.1
+  },
+  "G2_included_factors": {
+   "positions": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "field": "correct",
+   "op": ">=",
+   "bound": 0.9
+  },
+  "G3_dropped_x0": {
+   "positions": [
+    0
+   ],
+   "field": "correct",
+   "op": "<=",
+   "bound": 0.1
+  }
+ }
+}

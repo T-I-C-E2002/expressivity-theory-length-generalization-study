@@ -1,0 +1,18 @@
+{
+ "experiment_id": "q2q3-g11-k1-onehot-t3-001",
+ "checkpoint": "artifacts/a5_l2_seed0/A5_L2_d64_T64_s0.pt",
+ "t": 3,
+ "predictions": {
+  "G0_inside_coverage": {
+   "positions": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "field": "correct",
+   "op": ">=",
+   "bound": 0.95
+  }
+ }
+}

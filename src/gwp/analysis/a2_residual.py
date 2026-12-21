@@ -1,4 +1,7 @@
-"""Preregistered residual-state experiment for the A5 L2 checkpoint.
+"""Preregistered residual-state experiment for the A5 L2 checkpoint (a2 gate G9).
+
+Moved from expressivity-theory/a5_residual_experiment.py on bartu-experiment@2c73909;
+only the two model/group imports changed.
 
 The script has separate commands for freezing data partitions, persisting
 retrospective behavioral diagnostics, and running the frozen activation study.
@@ -17,8 +20,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from groups import get_group, prefix_products, run
-from model import Transformer, cache_hooks
+from gwp.groups import get_group, prefix_products, run
+from gwp.model import Transformer, cache_hooks
 
 
 PARTITION_NAMES = ("discovery", "alignment_selection", "causal_evaluation", "reserved")

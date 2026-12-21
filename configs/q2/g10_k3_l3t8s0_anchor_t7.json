@@ -1,0 +1,52 @@
+{
+ "experiment_id": "q2q3-g10-k3-l3t8s0-anchor-t7-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L3_d64_m512_T8_rope_c0_s0.pt",
+ "description": "K3: anchor [0,3] at 3 after layer 2, window [4,7] at 7",
+ "t": 7,
+ "variables": [
+  {
+   "name": "A03@3",
+   "hook": "resid_post1",
+   "pos": 3,
+   "interval": [
+    0,
+    3
+   ]
+  },
+  {
+   "name": "W47@7",
+   "hook": "resid_post1",
+   "pos": 7,
+   "interval": [
+    4,
+    7
+   ]
+  }
+ ],
+ "route": [
+  "A03@3",
+  "W47@7"
+ ],
+ "seeds": {
+  "fit": 36400,
+  "select": 36401,
+  "random": 36402,
+  "batches": [
+   [
+    36410,
+    36411,
+    36412,
+    36413
+   ],
+   [
+    36420,
+    36421,
+    36422,
+    36423
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

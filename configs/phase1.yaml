@@ -1,6 +1,7 @@
-# Phase 1 (Q2_Q3_PLAN.md section 5): the clean training grid. Register the section 5
-# predictions in the experiment log before launching. Step budget and patience follow
-# Phase 0.5; revisit them after the Phase 0.4 benchmark.
+# Phase 1 (Q2_Q3_PLAN.md section 5): the clean training grid, registered as q2q3-phase1-001 in
+# docs/a2/experiment_log.jsonl. Constant learning rate after warm-up and a 500k-step cap, so the
+# plateau rule (patience 20k) decides when runs stop (plan section 4, revised after the CPU
+# validation run). Re-price with the benchmark before launch.
 #   python -m gwp.sweep configs/phase1.yaml --dry-run
 #   python -m gwp.sweep configs/phase1.yaml --gpus 0,1,2,3 --per-gpu 8
 name: phase1
@@ -10,11 +11,11 @@ base:
   dmlp: 512
   pos: rope
   Ttest: 128
-  steps: 200000
+  steps: 500000
   B: 64
   lr: 0.002
   wd: 0.01
-  schedule: cosine
+  schedule: constant
   warmup_steps: 200
   curric: 0
   eval_every: 1000
@@ -61,4 +62,13 @@ grids:
       pos: [learned, none]
       L: [2, 3]
       T: [16, 32]
+      seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  # Heads: is k-ary composition carried by separate heads? A5, L = 2, T = 16, d = 64.
+  # H = 4 is in the main grid. 30 runs.
+  - base:
+      group: A5
+      L: 2
+      T: 16
+    grid:
+      H: [1, 2, 8]
       seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]

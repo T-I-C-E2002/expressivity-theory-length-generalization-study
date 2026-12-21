@@ -111,3 +111,110 @@ def test_reference_agrees_with_training_tables(name: str) -> None:
         for j, right in enumerate(elements):
             assert table[i, j] == index[compose(left, right)]
     assert elements[ident] == identity(len(elements[0]))
+
+
+def test_kary_scan_with_doubling_offsets_is_hillis_steele():
+    import random
+    from gwp.reference import kary_scan
+    group = make_group("A5")
+    rng = random.Random(0)
+    for stages in range(4):
+        xs = [rng.choice(group) for _ in range(12)]
+        layers = [[1 << l] for l in range(stages)]
+        held = kary_scan(xs, layers)
+        assert [v for _, v in held] == hillis_steele(xs, stages)
+        assert all(iv == (max(0, t - (1 << stages) + 1), t) for t, (iv, _) in enumerate(held))
+
+
+def test_kary_scan_products_match_interval_products():
+    import random
+    from gwp.reference import kary_scan
+    group = make_group("S5")
+    rng = random.Random(1)
+    xs = [rng.choice(group) for _ in range(10)]
+    for layers in ([[1], [2, 4]], [[1, 2], [3]], [[1, 2], [3, 6]]):
+        for (start, end), value in kary_scan(xs, layers):
+            assert value == sequential_prefix(xs[start:end + 1])[-1]
+
+
+def test_kary_coverage():
+    from gwp.reference import kary_coverage
+    assert kary_coverage([[1], [2]], 16) == 4
+    assert kary_coverage([[1], [2, 4]], 16) == 6
+    assert kary_coverage([[1, 2], [3]], 16) == 6
+    assert kary_coverage([[1, 2], [3, 6]], 16) == 9
+    assert kary_coverage([[1], [2], [4]], 6) == 6
+
+
+def test_kary_scan_marks_non_adjacent_parts():
+    from gwp.reference import kary_scan
+    group = make_group("A5")
+    held = kary_scan([group[1]] * 6, [[1], [3]])  # pairs then offset 3: gap at t >= 3
+    assert held[2] is not None and held[3] is None
+
+
+def test_binary_prefix_routes_for_token_pair_triple_layer():
+    from gwp.reference import binary_prefix_routes, window_holdings
+    held = lambda p: window_holdings(p, (1, 2, 3))
+    js = {t: sorted(r[0][0] if len(r) == 2 else -1 for r in binary_prefix_routes(t, held))
+          for t in range(8)}  # -1: [0, t] already held at t
+    assert js[0] == [-1] and js[1] == [-1, 0] and js[2] == [-1, 0, 1]
+    assert js[3] == [0, 1, 2] and js[4] == [1, 2] and js[5] == [2]
+    assert js[6] == [] and js[7] == []  # coverage 6
+
+
+def test_binary_prefix_routes_for_pairs_only_is_hillis_steele_coverage():
+    from gwp.reference import binary_prefix_routes, window_holdings
+    held = lambda p: window_holdings(p, (1, 2))
+    assert [bool(binary_prefix_routes(t, held)) for t in range(6)] == [True] * 4 + [False] * 2
+
+
+def test_route_values_are_prefix_products():
+    import random
+    from gwp.reference import binary_prefix_routes, route_value, window_holdings
+    group = make_group("A5")
+    rng = random.Random(2)
+    xs = [rng.choice(group) for _ in range(6)]
+    prefix = sequential_prefix(xs)
+    value = lambda p, iv: sequential_prefix(xs[iv[0]:iv[1] + 1])[-1]
+    held = lambda p: window_holdings(p, (1, 2, 3))
+    for t in range(6):
+        for r in binary_prefix_routes(t, held):
+            assert route_value(r, value) == prefix[t]
+
+
+def test_check_route_rejects_bad_routes():
+    from gwp.reference import check_route
+    with pytest.raises(ValueError):
+        check_route(((1, (0, 1)), (3, (3, 3))), (0, 3))  # gap
+    with pytest.raises(ValueError):
+        check_route(((1, (0, 2)), (3, (3, 3))), (0, 3))  # part ends after its position
+    with pytest.raises(ValueError):
+        check_route(((2, (0, 2)),), (0, 3))  # does not cover
+
+
+def test_prefix_coverage_matches_window_widths_and_probe_tables():
+    from gwp.reference import held_from_suffix_probes, prefix_coverage, window_holdings
+    assert prefix_coverage(lambda p: window_holdings(p, (1, 2)), 10) == 4
+    assert prefix_coverage(lambda p: window_holdings(p, (1, 2, 3)), 10) == 6
+    assert prefix_coverage(lambda p: window_holdings(p, (1, 2, 3, 4)), 10) == 8
+    probes = {0: [1.0], 1: [0.95, 1.0], 2: [0.2, 0.97, 1.0], 3: [0.1, 0.1, 0.99, 1.0], 4: [0, 0, 0.1, 0.95, 1.0]}
+    assert prefix_coverage(held_from_suffix_probes(probes), 5) == 4  # pairs only: Hillis-Steele at L = 2
+
+
+def test_route_coverage_with_parts_and_reads():
+    from gwp.reference import binary_prefix_routes, prefix_routes, route_coverage, window_holdings
+    pairs = lambda p: window_holdings(p, (1, 2))
+    triples = lambda p: window_holdings(p, (1, 2, 3))
+    assert route_coverage(pairs, 12) == 4
+    assert route_coverage(pairs, 12, max_parts=3) == 6
+    assert route_coverage(triples, 12) == 6
+    assert route_coverage(triples, 12, max_parts=3) == 9
+    # reads restrict routes: Hillis-Steele at L = 2 reads only t - 2 and t
+    hs_reads = lambda t: {t - 2}
+    assert route_coverage(pairs, 12, reads=hs_reads, max_parts=5) == 4
+    # three pairs read t - 2 and t - 4
+    assert route_coverage(pairs, 12, reads=lambda t: {t - 2, t - 4}, max_parts=5) == 6
+    # with two parts the route sets agree with binary_prefix_routes
+    for t in range(7):
+        assert sorted(prefix_routes(t, triples)) == sorted(binary_prefix_routes(t, triples))

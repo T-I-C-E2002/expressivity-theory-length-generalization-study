@@ -1,0 +1,52 @@
+{
+ "experiment_id": "q2q3-g10-k3-l3t8s2-hs-t7-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L3_d64_m512_T8_rope_c0_s2.pt",
+ "description": "K3: Hillis-Steele at L = 3; last-layer route [0,3] at 3 times [4,7] at 7",
+ "t": 7,
+ "variables": [
+  {
+   "name": "A03@3",
+   "hook": "resid_post1",
+   "pos": 3,
+   "interval": [
+    0,
+    3
+   ]
+  },
+  {
+   "name": "W47@7",
+   "hook": "resid_post1",
+   "pos": 7,
+   "interval": [
+    4,
+    7
+   ]
+  }
+ ],
+ "route": [
+  "A03@3",
+  "W47@7"
+ ],
+ "seeds": {
+  "fit": 36500,
+  "select": 36501,
+  "random": 36502,
+  "batches": [
+   [
+    36510,
+    36511,
+    36512,
+    36513
+   ],
+   [
+    36520,
+    36521,
+    36522,
+    36523
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

@@ -56,7 +56,7 @@ def test_argv_round_trips_through_the_training_parser():
 
 def test_phase1_grid_has_the_planned_size():
     runs = sweep.expand(yaml.safe_load((CONFIGS / "phase1.yaml").read_text()))
-    assert len(runs) == 960 + 960 + (320 - 40) + 80
+    assert len(runs) == 960 + 960 + (320 - 40) + 80 + 30  # + head-count runs (H = 1, 2, 8)
     assert sum(1 for name in runs if "_learned_" in name) == 40
     smoke = sweep.expand(yaml.safe_load((CONFIGS / "phase0_smoke.yaml").read_text()))
     assert len(smoke) == 20

@@ -5,16 +5,13 @@ import numpy as np
 import torch
 
 
-MODEL_CODE = Path(__file__).resolve().parents[3] / "expressivity-theory"
-sys.path.insert(0, str(MODEL_CODE))
-
-from a5_residual_experiment import build_interventions  # noqa: E402
-from a5_residual_experiment import build_partition_manifest  # noqa: E402
-from a5_residual_experiment import fit_candidate_projector  # noqa: E402
-from a5_residual_experiment import patched_logits  # noqa: E402
-from a5_residual_experiment import validate_partition_manifest  # noqa: E402
-from groups import get_group, run  # noqa: E402
-from model import Transformer, cache_hooks  # noqa: E402
+from gwp.analysis.a2_residual import build_interventions  # noqa: E402
+from gwp.analysis.a2_residual import build_partition_manifest  # noqa: E402
+from gwp.analysis.a2_residual import fit_candidate_projector  # noqa: E402
+from gwp.analysis.a2_residual import patched_logits  # noqa: E402
+from gwp.analysis.a2_residual import validate_partition_manifest  # noqa: E402
+from gwp.groups import get_group, run  # noqa: E402
+from gwp.model import Transformer, cache_hooks  # noqa: E402
 
 
 def _manifest(tmp_path):
@@ -27,7 +24,7 @@ def _manifest(tmp_path):
 
 
 def test_partition_manifest_is_balanced_disjoint_and_deterministic(tmp_path, monkeypatch):
-    monkeypatch.setattr("a5_residual_experiment._git_revision", lambda: "test-commit")
+    monkeypatch.setattr("gwp.analysis.a2_residual._git_revision", lambda: "test-commit")
     table, first = _manifest(tmp_path)
     _, second = _manifest(tmp_path)
     validate_partition_manifest(first, table)
@@ -43,7 +40,7 @@ def test_partition_manifest_is_balanced_disjoint_and_deterministic(tmp_path, mon
 
 
 def test_interventions_use_only_causal_records_and_correct_order(tmp_path, monkeypatch):
-    monkeypatch.setattr("a5_residual_experiment._git_revision", lambda: "test-commit")
+    monkeypatch.setattr("gwp.analysis.a2_residual._git_revision", lambda: "test-commit")
     table, manifest = _manifest(tmp_path)
     main, same = build_interventions(manifest, table)
     causal_pairs = {

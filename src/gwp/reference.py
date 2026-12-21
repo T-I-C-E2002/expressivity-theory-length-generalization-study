@@ -128,3 +128,149 @@ def truncated_scan_counterexample(
     coverage = 1 << stages
     xs = [nonidentity] + [e] * coverage
     return xs, coverage
+
+
+Interval = tuple[int, int]
+
+
+def kary_scan(
+    xs: Sequence[Element], layers: Sequence[Iterable[int]]
+) -> list[tuple[Interval, Element] | None]:
+    """Run a homogeneous k-ary interval program and return, per position, (interval, product).
+
+    `layers[l]` is the set of positive backward offsets that layer l reads besides the position
+    itself. At position t, the new state is the ordered product of the states held at t - o for
+    every offset o with t - o >= 0 (oldest first), then the state at t. Layer offsets {1}, {2},
+    {4}, ... reproduce Hillis-Steele. A position whose parts are not adjacent intervals (a gap
+    or an overlap) holds no interval product and becomes None, as does anything built from it.
+    """
+    state: list[tuple[Interval, Element] | None] = [((t, t), x) for t, x in enumerate(xs)]
+    for offsets in layers:
+        offsets = sorted(set(offsets), reverse=True)
+        if any(o <= 0 for o in offsets):
+            raise ValueError("offsets must be positive")
+        previous = state.copy()
+        for t in range(len(xs)):
+            parts = [previous[t - o] for o in offsets if t - o >= 0] + [previous[t]]
+            if any(p is None for p in parts) or any(
+                a[0][1] + 1 != b[0][0] for a, b in zip(parts, parts[1:])
+            ):
+                state[t] = None
+                continue
+            value = parts[0][1]
+            for p in parts[1:]:
+                value = compose(value, p[1])
+            state[t] = ((parts[0][0][0], t), value)
+    return state
+
+
+def kary_coverage(layers: Sequence[Iterable[int]], length: int) -> int:
+    """Number of leading positions whose held interval starts at 0 (the program's frontier c)."""
+    dummy = [(0,)] * length
+    held = kary_scan(dummy, layers)
+    c = 0
+    while c < length and held[c] is not None and held[c][0][0] == 0:
+        c += 1
+    return c
+
+
+# Position-dependent interval programs. A layer holds a set of intervals at each position (all
+# ending at or before that position). A route for a target interval is an ordered tuple of
+# parts (source position, interval held there) whose intervals tile the target, oldest first.
+# A program may admit several routes for one output; the model may use any of them.
+
+Part = tuple[int, Interval]
+Route = tuple[Part, ...]
+
+
+def check_route(route: Route, target: Interval) -> None:
+    """Raise ValueError unless the parts tile `target` in order and respect causality."""
+    if not route:
+        raise ValueError("empty route")
+    if route[0][1][0] != target[0] or route[-1][1][1] != target[1]:
+        raise ValueError("route does not cover the target")
+    for (_, a), (_, b) in zip(route, route[1:]):
+        if a[1] + 1 != b[0]:
+            raise ValueError("parts are not adjacent")
+    for position, (i, j) in route:
+        if not i <= j <= position:
+            raise ValueError("a part must be a nonempty interval ending at or before its position")
+
+
+def window_holdings(position: int, widths: Iterable[int]) -> set[Interval]:
+    """Intervals [max(0, p - w + 1), p] for each width w: what a w-token window can hold."""
+    return {(max(0, position - w + 1), position) for w in widths}
+
+
+def binary_prefix_routes(t: int, held) -> list[Route]:
+    """All routes for [0, t] with at most two parts: the held interval [0, t] at t itself, or
+    [0, j] held at j followed by [j + 1, t] held at t. `held(p)` gives the intervals at p."""
+    routes: list[Route] = []
+    if (0, t) in held(t):
+        routes.append(((t, (0, t)),))
+    for j in range(t):
+        if (0, j) in held(j) and (j + 1, t) in held(t):
+            routes.append(((j, (0, j)), (t, (j + 1, t))))
+    for r in routes:
+        check_route(r, (0, t))
+    return routes
+
+
+def route_value(route: Route, value) -> Element:
+    """Ordered product of value(position, interval) over the route's parts."""
+    out = value(*route[0])
+    for part in route[1:]:
+        out = compose(out, value(*part))
+    return out
+
+
+def prefix_coverage(held, length: int) -> int:
+    """Leading positions t whose prefix [0, t] has a binary route (binary_prefix_routes)."""
+    c = 0
+    while c < length and binary_prefix_routes(c, held):
+        c += 1
+    return c
+
+
+def held_from_suffix_probes(probes: dict, threshold: float = 0.9):
+    """held(p) from suffix-interval probe accuracies: probes[p][i] is the accuracy for [i, p]."""
+    table = {int(p): {(i, int(p)) for i, a in enumerate(accs) if a >= threshold} for p, accs in probes.items()}
+    return lambda p: table.get(p, set())
+
+
+def prefix_routes(t: int, held, reads=None, max_parts: int = 2) -> list[Route]:
+    """All routes for [0, t]: ordered parts (q, [i, q]) with [i, q] in held(q), tiling [0, t],
+    at most `max_parts` parts, the last at q = t. If `reads(t)` is given, every part's position
+    must be in it (t itself is always allowed)."""
+    allowed = None if reads is None else set(reads(t)) | {t}
+    routes: list[Route] = []
+
+    def extend(end: int, parts: list):
+        # parts so far tile [end + 1, t]; prepend parts ending at `end`
+        if end < 0:
+            routes.append(tuple(parts))
+            return
+        if len(parts) == max_parts:
+            return
+        q = end
+        if allowed is not None and q not in allowed:
+            return
+        for (i, j) in held(q):
+            if j == q:
+                extend(i - 1, [(q, (i, j))] + parts)
+
+    if allowed is None or t in allowed:
+        for (i, j) in held(t):
+            if j == t:
+                extend(i - 1, [(t, (i, j))])
+    for r in routes:
+        check_route(r, (0, t))
+    return routes
+
+
+def route_coverage(held, length: int, reads=None, max_parts: int = 2) -> int:
+    """Leading positions with at least one route (prefix_routes)."""
+    c = 0
+    while c < length and prefix_routes(c, held, reads, max_parts):
+        c += 1
+    return c

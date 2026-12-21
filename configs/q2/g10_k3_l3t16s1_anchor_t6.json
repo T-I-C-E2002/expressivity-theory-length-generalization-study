@@ -1,0 +1,52 @@
+{
+ "experiment_id": "q2q3-g10-k3-l3t16s1-anchor-t6-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L3_d64_m512_T16_rope_c0_s1.pt",
+ "description": "K3 secondary: anchor [0,3] at 3, window [4,6] at 6 (accuracy about 0.98)",
+ "t": 6,
+ "variables": [
+  {
+   "name": "A03@3",
+   "hook": "resid_post1",
+   "pos": 3,
+   "interval": [
+    0,
+    3
+   ]
+  },
+  {
+   "name": "W46@6",
+   "hook": "resid_post1",
+   "pos": 6,
+   "interval": [
+    4,
+    6
+   ]
+  }
+ ],
+ "route": [
+  "A03@3",
+  "W46@6"
+ ],
+ "seeds": {
+  "fit": 36900,
+  "select": 36901,
+  "random": 36902,
+  "batches": [
+   [
+    36910,
+    36911,
+    36912,
+    36913
+   ],
+   [
+    36920,
+    36921,
+    36922,
+    36923
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

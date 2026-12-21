@@ -1,0 +1,52 @@
+{
+ "experiment_id": "q2q3-g10-k1-hs-t3-001",
+ "checkpoint": "artifacts/a5_l2_seed0/A5_L2_d64_T64_s0.pt",
+ "description": "K1 (a2 checkpoint, break99 4): Hillis-Steele frontier route at t = 3, [0,1] held at position 1 times [2,3] held at position 3, both in the layer-1 output",
+ "t": 3,
+ "variables": [
+  {
+   "name": "P01@1",
+   "hook": "resid_post0",
+   "pos": 1,
+   "interval": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "W23@3",
+   "hook": "resid_post0",
+   "pos": 3,
+   "interval": [
+    2,
+    3
+   ]
+  }
+ ],
+ "route": [
+  "P01@1",
+  "W23@3"
+ ],
+ "seeds": {
+  "fit": 33000,
+  "select": 33001,
+  "random": 33002,
+  "batches": [
+   [
+    33010,
+    33011,
+    33012,
+    33013
+   ],
+   [
+    33020,
+    33021,
+    33022,
+    33023
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

@@ -1,0 +1,52 @@
+{
+ "experiment_id": "q2q3-g10-s7-anchor-t5-001",
+ "checkpoint": "artifacts/sweeps/l2t8_seeds/runs/A5_L2_d64_m512_T8_rope_c0_s7.pt",
+ "description": "two triples, as K2",
+ "t": 5,
+ "variables": [
+  {
+   "name": "A02@2",
+   "hook": "resid_post0",
+   "pos": 2,
+   "interval": [
+    0,
+    2
+   ]
+  },
+  {
+   "name": "W35@5",
+   "hook": "resid_post0",
+   "pos": 5,
+   "interval": [
+    3,
+    5
+   ]
+  }
+ ],
+ "route": [
+  "A02@2",
+  "W35@5"
+ ],
+ "seeds": {
+  "fit": 48000,
+  "select": 48001,
+  "random": 48002,
+  "batches": [
+   [
+    48010,
+    48011,
+    48012,
+    48013
+   ],
+   [
+    48020,
+    48021,
+    48022,
+    48023
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

@@ -1,0 +1,62 @@
+{
+ "experiment_id": "q2q3-g10-k3-l3t8s1-anchor3-t6-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L3_d64_m512_T8_rope_c0_s1.pt",
+ "description": "K3: three-part route [0,2] at 2, [3,5] at 5, x6 at 6",
+ "t": 6,
+ "variables": [
+  {
+   "name": "A02@2",
+   "hook": "resid_post1",
+   "pos": 2,
+   "interval": [
+    0,
+    2
+   ]
+  },
+  {
+   "name": "W35@5",
+   "hook": "resid_post1",
+   "pos": 5,
+   "interval": [
+    3,
+    5
+   ]
+  },
+  {
+   "name": "X6@6",
+   "hook": "resid_post1",
+   "pos": 6,
+   "interval": [
+    6,
+    6
+   ]
+  }
+ ],
+ "route": [
+  "A02@2",
+  "W35@5",
+  "X6@6"
+ ],
+ "seeds": {
+  "fit": 37000,
+  "select": 37001,
+  "random": 37002,
+  "batches": [
+   [
+    37010,
+    37011,
+    37012,
+    37013
+   ],
+   [
+    37020,
+    37021,
+    37022,
+    37023
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

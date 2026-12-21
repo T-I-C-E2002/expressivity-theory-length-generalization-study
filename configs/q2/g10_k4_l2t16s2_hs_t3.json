@@ -1,0 +1,52 @@
+{
+ "experiment_id": "q2q3-g10-k4-l2t16s2-hs-t3-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L2_d64_m512_T16_rope_c0_s2.pt",
+ "description": "K4: Hillis-Steele frontier route",
+ "t": 3,
+ "variables": [
+  {
+   "name": "P01@1",
+   "hook": "resid_post0",
+   "pos": 1,
+   "interval": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "W23@3",
+   "hook": "resid_post0",
+   "pos": 3,
+   "interval": [
+    2,
+    3
+   ]
+  }
+ ],
+ "route": [
+  "P01@1",
+  "W23@3"
+ ],
+ "seeds": {
+  "fit": 36200,
+  "select": 36201,
+  "random": 36202,
+  "batches": [
+   [
+    36210,
+    36211,
+    36212,
+    36213
+   ],
+   [
+    36220,
+    36221,
+    36222,
+    36223
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

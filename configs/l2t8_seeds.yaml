@@ -1,0 +1,30 @@
+# Twelve new seeds of the K2 setting (A5, L = 2, T = 8, cosine, 100k steps), preregistered as
+# q2q3-l2t8-seeds-001. Purpose: second anchor-family checkpoints for Q2-1 and the seed spread.
+# About 1.5 h on 6 M3 CPU workers.
+#   caffeinate -is python -m gwp.sweep configs/l2t8_seeds.yaml --cpu-workers 6
+name: l2t8_seeds
+base:
+  d: 64
+  H: 4
+  dmlp: 512
+  pos: rope
+  Ttest: 32
+  steps: 100000
+  B: 64
+  lr: 0.002
+  wd: 0.01
+  schedule: cosine
+  warmup_steps: 200
+  curric: 0
+  eval_every: 1000
+  track_size: 2048
+  patience: 20000
+  min_delta: 0.001
+  checkpoint_every: 5000
+  log_every: 1000
+  eval_batches: 8
+  eval_batch_size: 256
+grids:
+  # Replication of K2 (A5_L2_d64_m512_T8_rope_c0_s0) settings on 12 new seeds.
+  - base: {group: A5, L: 2, T: 8}
+    grid: {seed: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]}

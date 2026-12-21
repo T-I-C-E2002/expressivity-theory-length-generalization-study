@@ -1,0 +1,62 @@
+{
+ "experiment_id": "q2q3-g10-k3-l3t8s0-factored-t7-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L3_d64_m512_T8_rope_c0_s0.pt",
+ "t": 7,
+ "description": "Factored window: the last layer reads [0,3] at 3 and the window as two sub-products [4,5] and [6,7], both held at position 7 after layer 2",
+ "variables": [
+  {
+   "name": "A03@3",
+   "hook": "resid_post1",
+   "pos": 3,
+   "interval": [
+    0,
+    3
+   ]
+  },
+  {
+   "name": "W45@7",
+   "hook": "resid_post1",
+   "pos": 7,
+   "interval": [
+    4,
+    5
+   ]
+  },
+  {
+   "name": "W67@7",
+   "hook": "resid_post1",
+   "pos": 7,
+   "interval": [
+    6,
+    7
+   ]
+  }
+ ],
+ "route": [
+  "A03@3",
+  "W45@7",
+  "W67@7"
+ ],
+ "seeds": {
+  "fit": 37100,
+  "select": 37101,
+  "random": 37102,
+  "batches": [
+   [
+    37110,
+    37111,
+    37112,
+    37113
+   ],
+   [
+    37120,
+    37121,
+    37122,
+    37123
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}

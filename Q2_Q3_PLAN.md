@@ -1,16 +1,33 @@
 # Development plan: conclude Q2, start Q3
 
-Written 2026-12-20. Status: proposal for Begüm and Bartu to agree on. No code has been changed.
+Written 2026-12-20; revised 2026-12-21 after the CPU validation run (section 1). Status: proposal for Begüm and Bartu to agree on. Phase 0 is implemented on `q2-q3`. Section 6 sets out how Q2 is concluded from both branches.
 
 ## 1. Where we are
 
 | Question | State | Evidence |
 |---|---|---|
-| Q1: where does it break? | Suggestive, confounded | Legacy runs in `expressivity-theory/runs/` (no checkpoints). Every A₅ run has `break99` ≤ `Tcur_final` − 1, so the frontier is confounded with how far the curriculum got. The curriculum stalled at 2^L + 1 for A₅ L = 1–3, which hints at a depth limit but does not show one. |
-| Q2: which algorithm? | Methods ready, one result | `research/a2`: Tracr-calibrated IIA pipeline (G3/G4), reproducible training (G6/G7), one A₅ L2 checkpoint (G8). G9 rejects sequential accumulation (0/3,540). No program has been frozen or validated (G10), and no failure has been predicted in advance (G11). |
+| Q1: where does it break? | Original C0 not supported; restated (section 2) | Legacy runs in `expressivity-theory/runs/` (no checkpoints). Every A₅ run has `break99` ≤ `Tcur_final` − 1, so the frontier is confounded with how far the curriculum got. The fixed-length CPU validation (`q2q3-validation-cpu-001`, below) removes that confound but did not train to convergence. |
+| Q2: which algorithm? | One program family seen across checkpoints (H-BLOCK); none at G10 yet | **Bartu (`research/a2`):** Tracr-calibrated IIA pipeline (G3/G4), reproducible training (G6/G7), checkpoint K1 (G8). G9: position 2 does not read position 1 (0/3,540), consistent with Hillis–Steele. Legacy L3/L4 analyses show anchor programs. **Begüm (`q2-q3`):** anchor [0,2] + window [3,5] at K2's frontier (whole-vector IIA 0.97 / 0.996, replicated). No program has passed G10 or G11. Route to conclusion: section 6. |
 | Q3: make it exact | Not started | Tracr environment exists and is pinned. |
 
+**Combined evidence from both branches:** [docs/evidence_synthesis.md](docs/evidence_synthesis.md). Every A₅ checkpoint whose frontier mechanism has been identified (two legacy L3/L4 models, one L2 Hillis–Steele model, and the L2 T8 checkpoint) fits an anchor-and-window program, Bartu's H-BLOCK. Its coverage (anchor prefix + window) equals the measured frontier in all four.
+
 Compute is no longer the constraint (A100s). The binding constraints are the frontier confound, the single seed, and the absence of a frozen, validated program.
+
+**CPU validation, 2026-12-21** (`q2q3-validation-cpu-001`, preregistered in commit 5ae4c1e, outcome in 610a2a2). 15 runs, fixed training length with no curriculum, d = 64, 4 heads, d_mlp = 512, cosine schedule over 100k steps. c_in is the first trained position whose in-distribution accuracy is below 0.99, i.e. the number of elements the model multiplies correctly.
+
+| Setting | c_in (seeds 0, 1, 2) | 2^L |
+|---|---|---|
+| A₅ L2, T 8 | **6**, 3, 4 | 4 |
+| A₅ L2, T 16 | 4, 4, 4 | 4 |
+| A₅ L3, T 16 | 6, 6, 5 | 8 |
+| A₅ L3, T 8 | 8, 7, 8 | 8 |
+| S₃ L2, T 16 | 12, 16, 12 | 4 |
+
+Under the preregistered rule the C0 preview was **not supported** (P1 failed; the rejection rule was not met). Three findings shape this revision:
+1. **2^L is not a ceiling.** A₅ L2 T8 seed 0 is ≥ 0.996 at positions 0–5 on the independent evaluation set (6 elements with 2 layers), and position 6 was still rising. A layer can combine more than two blocks.
+2. **The frontier moved with the training length.** At the same depth, T = 16 gave lower c_in than T = 8 (L2: 4 vs 3–6; L3: 5–6 vs 7–8). L3 at T = 16 stays below its own 2^L.
+3. **The runs did not converge.** 13 of 15 hit the step budget while still improving, so every c_in is a lower bound. Findings 1 and 2 may be optimization effects, not limits of the architecture.
 
 ## 2. Target claims
 
@@ -18,25 +35,30 @@ The paper's claims, in the order they must be established. Each has a falsifier,
 
 | ID | Claim | Falsifier |
 |---|---|---|
-| C0 | For A₅, the breaking length is set by depth **inside the training distribution**: positions ≥ c(L) stay near chance even when trained on, and c(L) does not grow with training length or steps. S₃ and Z₂ do not show this. | A₅ positions beyond c(L) are eventually learned in-distribution with more steps or longer training sequences. |
-| C1 | Each competent A₅ checkpoint implements a short ordered block-composition program P, frozen before testing, that passes G10: held-out agreement ≥ 0.995, macro changed-case IIA ≥ 0.90, true-minus-control gap ≥ 0.30. | No program family passes G10 for most seeds. |
-| C2 | P's coverage predicts the measured breaking length across seeds, depths and widths. P also predicts **which** inputs fail past the frontier and **what wrong answer** the model gives. | Predicted coverage misses the measured frontier, or P's error predictions are no better than the alternatives. |
+| C0 (revised) | For A₅, **at convergence**, the in-distribution frontier c(L, w) is set by the architecture (depth L, width w: d, heads, d_mlp), not by the training length T: positions ≥ c stay near 1/60 even when trained on. c may exceed 2^L, because a layer can compose k ≥ 2 blocks; c(L, w) ≤ k(w)^L. S₃ and Z₂ show no such frontier. | Among runs that stop on the plateau rule, the median c for a fixed (L, w) differs by more than one position between two training lengths T > c; or A₅ at L ≤ 3 learns every trained position at T_train = 64. |
+| C1 | Each competent A₅ checkpoint implements a short ordered block-composition program P (anchor-and-window, section 6.3), frozen before testing, that passes G10 **at its frontier positions** on aligned subspaces: held-out agreement ≥ 0.995, macro changed-case IIA ≥ 0.90, product-preserving specificity ≥ 0.95, true-minus-control gap ≥ 0.30. Interior positions get an a2 evidence class (section 6.2; proposed, pending agreement). | No program family passes G10 on two independent checkpoints (Q2-1). |
+| C2 | P's coverage (anchor prefix + window) predicts the measured breaking length across seeds, depths and widths. P also predicts **which** inputs fail past the frontier and **what wrong answer** the model gives. | Predicted coverage misses the measured frontier, or P's error predictions are no better than the alternatives. |
 | C3 | At least one failure predicted from a frozen P is registered in `experiment_log.jsonl` before the checkpoint is queried, then confirmed (G11). | The registered prediction fails. Report it either way. |
 | C4 | Signature methods (Li, Guo & Andreas 2025) give the same label ("AA") to models whose programs, and therefore coverage, differ. | Signatures already separate every program family we find. Then drop C4. |
 | C5 (Q3) | A model derived from P is exact on **all** inputs up to length N, with a checkable certificate. | No route reaches a certificate. |
+
+The original C0 ("c(L) does not grow with training length or steps", with c(L) near 2^L) was not supported by the CPU validation (section 1). The revision is made after seeing those data. The 15 validation runs therefore do not count as evidence for or against the revised C0: it is preregistered before Phase 1 and decided only on new runs. Under "a falsified claim changes the paper, not the threshold", the thresholds stay as they were; the claim is narrowed, to convergence, and widened, to k-ary composition.
+
+If k > 2, it also sharpens C4: Li et al.'s AA label assumes binary associative composition, so a model with k = 3 composition would get the same signature with different coverage.
 
 Positioning against Li et al.: their models have more depth than the input needs (2¹² ≫ 100), their cutoffs track training length, and their evidence is signatures. Ours are too shallow for the input, the breaking length comes from the extracted program, the evidence is causal and exhaustive where feasible, and the program is compiled back into an exact model.
 
 ## 3. Governance
 
 - `research/a2/experiment_plan.md` caps runs at 1,000 steps and forbids seed sweeps without approval. With Bartu's agreement, this plan is that approval for Phases 1 and 2. Record the decision as an entry in `research/a2/experiment_log.jsonl`.
-- Keep a2's evidence standards unchanged: preregistered predictions, IIA on changed cases with explicit denominators, matched random and shuffled controls, append-only log, hashes for every checkpoint and alignment.
+- Keep a2's evidence standards unchanged: preregistered predictions, IIA on changed cases with explicit denominators, matched random and shuffled controls, append-only log, hashes for every checkpoint and alignment. They apply to the `q2-q3` experiments too, so whole-vector patches count as diagnostics (section 6.2).
+- `q2q3-validation-cpu-001` used 100k steps and 3 seeds per cell, past a2's 1,000-step and single-seed limits, while Bartu's sign-off was pending. Record his approval or objection in the log.
 - Work happens on the `q2-q3` branch, which starts empty. Code is copied in from `bartu-experiment` only when a phase needs it, into the layout in section 11. Paths in this plan such as `groups.py` or `a2calibration/group_prefix.py` refer to their `bartu-experiment` location until they have been moved.
 - The `begum-dev` program-extraction result (Hillis–Steele, IIA 0.972 on the a2 checkpoint) is not in this repository. If that branch exists somewhere, push it; otherwise treat the result as never run.
 
 ## 4. Phase 0: GPU infrastructure (week 1)
 
-**Status (2026-12-21).** Implemented on `q2-q3` in `src/gwp/` with 39 passing tests on CPU and MPS. The two CUDA tests and the A100 benchmark still need a CUDA machine (README, "Phase 0 on an A100 machine"). With default flags, CPU training is bit-identical to `bartu-experiment`'s `groups.py`.
+**Status (2026-12-21).** Implemented on `q2-q3` in `src/gwp/` with 41 passing tests on CPU and MPS. The two CUDA tests and the A100 benchmark still need a CUDA machine (README, "Phase 0 on an A100 machine"). With default flags, CPU training is bit-identical to `bartu-experiment`'s `groups.py`.
 
 | Task | Status |
 |---|---|
@@ -47,7 +69,7 @@ Positioning against Li et al.: their models have more depth than the input needs
 | 0.5 Stopping rule | Done. `--eval-every 1000 --patience 20000 --min-delta 0.001` on a fixed in-distribution set. |
 | 0.6 Colab notebook | Done. `notebooks/colab_a100.ipynb` runs 0.1–0.4 on one A100 and Phase 1 in stages (`--filter`), with all artifacts on Google Drive. |
 
-Open choice for Phase 1: with the cosine schedule, a run that stops on the plateau rule stops before its learning rate has decayed. `--schedule constant` avoids that mismatch. `configs/phase1.yaml` keeps cosine, matching the legacy runs; decide before launch.
+Open choice for Phase 1: with the cosine schedule, a run that stops on the plateau rule stops before its learning rate has decayed. `--schedule constant` avoids that mismatch. **Proposed after the validation run: constant.** Under cosine, 13 of 15 validation runs were still improving at the budget, so the plateau rule almost never fired, and the revised C0 needs runs that stop on it. `configs/phase1.yaml` still has cosine; change it once this is agreed.
 
 | Task | Detail | Done when |
 |---|---|---|
@@ -59,74 +81,214 @@ Open choice for Phase 1: with the cosine schedule, a run that stops on the plate
 
 ## 5. Phase 1: a clean training grid (weeks 2–3)
 
-Purpose: settle C0 and produce every checkpoint Phase 2 analyzes.
+Purpose: settle the revised C0 on converged runs and produce every checkpoint Phase 2 analyzes.
 
 **Main grid.** Groups Z₂, S₃, A₅, S₅. Depth L = 1–6. Fixed training length T_train ∈ {8, 16, 32, 64}, **no curriculum**. RoPE, d = 64, 4 heads, d_mlp = 512. 10 seeds. That is 4 × 6 × 4 × 10 = 960 runs. S₅ is added because it contains both a parity shortcut and A₅, which makes it the bridge to Li et al.
 
+**Convergence.** The revised C0 is about converged runs, so Phase 1 must actually converge them:
+- Constant learning rate after warm-up (section 4) and a budget of 500k steps instead of 200k. The plateau rule (patience 20k, min-delta 0.001) decides when to stop.
+- Only runs that stop on the plateau rule count toward C0 and D1. Runs that hit the budget are reported separately as lower bounds. If more than 20% of the A₅ runs in a cell hit the budget, extend that cell from its checkpoints before D1.
+- Before the full grid, run stage A (30 runs) and check that budget is no longer the usual stop reason.
+- Re-price the grid with the benchmark at the new budget before launch.
+
 **Controls.**
 - Curriculum that must finish: same settings, but the run only counts if `Tcur` reaches T_train. This checks whether the curriculum changes which program is learned (Li et al. found it did not).
-- Width: d_mlp ∈ {128, 512, 2048, 4096} and d ∈ {64, 128} at L = 2, 3 for A₅. Legacy `A5_L2_d128` reached `break99 = 5` > 2², so a wider layer may compose more than two blocks.
+- Width: d_mlp ∈ {128, 512, 2048, 4096} and d ∈ {64, 128} at L = 2, 3 for A₅. Legacy `A5_L2_d128` reached `break99 = 5` > 2², and validation A₅ L2 T8 seed 0 reached 6 at the default width, so a layer can compose more than two blocks. These runs measure k(w), and are now central rather than a control.
+- Heads: H ∈ {1, 2, 4, 8} at A₅ L = 2, T_train = 16, with d fixed. If composition is k-ary through separate heads, c should grow with H. If it grows only with d_mlp, the limit is the MLP's composition step.
 - Positional encoding: learned and none, A₅ L = 2, 3.
 
 **Measurements per run.** Per-position accuracy inside the training length (trained positions) and beyond it (untrained), the measured frontier c_hat, training curves per position, and the final checkpoint.
 
 **Predictions to register before launch.**
-- A₅: c_hat(L) is the same for every T_train > c_hat(L), and positions in [c_hat, T_train) stay near 1/60 in-distribution. At d_mlp = 512, c_hat(L) is near 2^L.
+- A₅ (revised C0): among runs that stop on the plateau rule, the median c_hat(L, w) is the same, within one position, for every T_train > c_hat, and positions in [c_hat, T_train) stay near 1/60 in-distribution. At the default width, c_hat(L) ≥ 2^L, and it may exceed 2^L for some seeds.
+- A₅ arity: c_hat grows with d_mlp and/or H at fixed L. For each run, record the smallest k with c_hat ≤ k^L.
+- Seed spread: report the full distribution of c_hat per cell, not only the median. The validation runs gave 3 to 6 within a single cell.
 - S₃: c_hat(L) exceeds 2^L at small L (legacy: 4 at L1, 8 at L2). Z₂: c_hat = T_train for all L.
 - S₅: parity is learned at every trained position; the state frontier resembles A₅'s.
 
-**Decision point D1 (end of week 3).**
-- C0 holds → proceed as planned.
-- A₅ learns past 2^L in-distribution → C0 is false as stated. The paper becomes "which program lets a shallow model exceed 2^L", and Phase 2 focuses on the width runs.
+**Decision point D1 (end of week 3).** Decided on converged runs only. The validation run already took out the original C0 ("c near 2^L"), which was the old D1's pivot condition.
+- **Revised C0 holds, c = 2^L at the default width** → proceed as planned; the binary Hillis–Steele grammar is the main hypothesis.
+- **Revised C0 holds, c > 2^L for some widths or seeds** → the k-ary program is the main object. Phase 2 tests the K2/K3 anchor programs on these runs first (section 6.4), alongside the width and head runs. C2 becomes "k(w)^L predicts c". This is the outcome the validation points to.
+- **Revised C0 fails: c depends on T_train or keeps rising with steps** → the frontier is a learnability limit, not an architectural one. Q1 is reported as an optimization finding: models fail well below what Merrill–Sabharwal's expressivity bound allows. The paper rests on C1–C3 and C5 on the checkpoints that exist.
 
-## 6. Phase 2: conclude Q2 (weeks 3–9)
+## 6. Phase 2: conclude Q2, combining both branches
 
-Each step is automated and run on every competent checkpoint, not just one.
+Q2 is concluded from two bodies of work:
+- **Bartu's `research/a2`** (`bartu-experiment`) contributes:
+  - the standard of evidence: G9–G11, the evidence classes, data partitions and stopping rules in `docs/a2/experiment_plan.md`;
+  - a calibrated intervention pipeline (G3/G4);
+  - the preregistered hypothesis set (`theory_and_predictions.md`);
+  - one registered checkpoint (G8) with a G9 result;
+  - the legacy analyses of L2–L4 models.
+- **Begüm's `q2-q3`** contributes:
+  - the `gwp` package and the validation checkpoints;
+  - the anchor result on `A5_L2_T8_s0`;
+  - the grammar and patching tools.
 
-### 2.1 Signature baseline (Li et al. methods)
-Prefix substitution patching (normalized logit difference), suffix and window deletion, per-layer state probes, parity probes (S₃, S₅), attention-offset maps. Label each model AA, PAA or neither. This is the comparison column for C4, and it also sorts S₃ and S₅ models before the expensive steps.
+The combined reading is in [docs/evidence_synthesis.md](docs/evidence_synthesis.md).
 
-### 2.2 Program discovery within a fixed grammar
-Hypothesis space: an **interval program**. At each layer l and position t, the residual holds products of contiguous intervals, written S_l(t) = {[i, j]}. An interval at (l, t) is the product of an interval held at (l−1, s) and one at (l−1, t), older block on the left. The output at t reads the longest interval ending at t. Optional extra variables: a quotient value (parity for S₃ and S₅) and a coset value (see 2.5).
+### 6.1 What "Q2 concluded" means
 
-Procedure, on the discovery split only:
-1. For each (l, t) and every interval [i, j] ⊆ [0, t], fit a linear probe for the product x_i⋯x_j and score it on held-out sequences. Keep intervals above a preregistered threshold. This gives the candidate S_l(t).
-2. Find the composition source s for each kept interval from attention offsets and patching restricted to a single position.
-3. Assemble P, check it is consistent with the grammar, and freeze it: write it to a file, hash it and log it.
+Q2 is concluded when all five conditions below are decided, each one passed or reported as failed. Proposed for Begüm and Bartu to agree on:
 
-Existing pieces to reuse: `a2calibration/group_prefix.py` (Hillis–Steele reference, stride schedules, ordered offsets, counterexamples), `probe_segments.py`, `probe_prefix_by_pos.py`, and the partitioning and alignment code in `a5_residual_experiment.py`.
+| ID | Condition | Gate / claim |
+|---|---|---|
+| Q2-1 | For each program family found, a frozen program reaches a2's **strong approximate abstraction** at its frontier positions on at least two independently trained checkpoints. Requirements: held-out agreement ≥ 0.995, macro changed-case IIA ≥ 0.90 on aligned subspaces, product-preserving specificity ≥ 0.95, true minus matched controls ≥ 0.30, two fixed batches agree. Interior positions get an a2 evidence class (exact, strong approximate, behavioral hypothesis, or rejected). | G10, C1 |
+| Q2-2 | The frozen program's coverage equals the measured frontier on every analysed checkpoint. Its behavior past the frontier (error values, above-chance accuracy) is either predicted or listed as unexplained. | C2 |
+| Q2-3 | At least one failure, or one success past the frontier, is derived from a frozen program, registered, and then tested without the checkpoint having been queried. | G11, C3 |
+| Q2-4 | The Li et al. signature methods are run on the same checkpoints, and their labels are compared with the programs. | C4 |
+| Q2-5 | The distribution of program families across seeds and depths is reported. Minimal version: the checkpoints listed in 6.4. Full version: Phase 1. | Weak vs. strong universality |
 
-### 2.3 Reading the program from the weights
-Answers the "read it off the weights" part of Q2.
-- Attention offsets without data: for RoPE, evaluate the QK circuit over relative offsets using mean query and key vectors. Predict which offset each head uses in each layer.
-- Embeddings and the composition step: project embeddings and MLP inputs and outputs onto A₅'s irreducible representations (dimensions 1, 3, 3, 4, 5), following Chughtai, Chan & Nanda (2023). Ask which irreps carry the block products.
-- Compare with 2.2: does the weight-derived program agree with the activation-derived one?
+Without GPUs, the existing checkpoints can decide:
+- Q2-1 for the Hillis–Steele family (K1 and K4) and for the L = 3 anchor family (two of K3);
+- Q2-2 to Q2-4;
+- the minimal Q2-5.
 
-### 2.4 Causal validation (G10)
-For every variable of P (each interval at each (l, t)):
-- Interchange interventions on an aligned subspace, fitted on the alignment split. A second, unfitted alignment is the irrep subspace from 2.3.
-- Changed-case IIA, same-value specificity, product-preserving specificity (same product from different tokens), non-commuting order pairs, wrong-position and matched-rank random controls.
-- Thresholds as in `experiment_plan.md` Stage 10. Two fixed intervention batches must agree.
+The L = 2 anchor family has only one such checkpoint (K2), so its second comes from Phase 1. Phase 1 also turns the seed and depth distribution into the main figure.
 
-### 2.5 Behavioral fidelity, including errors
-- **Exhaustive agreement** between model and P up to the largest feasible length: A₅ length 4 is 60⁴ ≈ 13M sequences, length 5 is ≈ 778M; both are feasible in batches on an A100.
-- **Error values.** Past the frontier, P predicts the model's wrong answer: the product of the interval it does hold, not a random element. Test this on all errors, including the 38 length-3 errors of the a2 checkpoint.
-- **Partial information past the frontier.** The a2 checkpoint is 19.5% accurate at position 4, far above 1/60. Measure accuracy at position 4 as a function of the omitted factor x₀ and its conjugacy class and A₄-coset (A₅ has five point stabilizers of order 12). Li et al. found S₅ states clustered by the position of one point (their Appendix D.2), which is a coset structure. If accuracy depends on the coset, add a coset variable to the grammar, as a new candidate ID.
-- Compare P against alternatives by held-out log-likelihood of the model's outputs: pure Hillis–Steele, sequential, a fixed trailing window, and the AA signature model.
+### 6.2 One standard of evidence for both branches
 
-### 2.6 Prospective failure prediction (G11)
-From each frozen P: construct inputs that P predicts will fail (identity suffix with g at t − C) and inputs past the frontier that P predicts will **succeed** (omitted product equal to e, or in the coset P tolerates). Register the expected outputs in the log, then evaluate. Successes past the frontier are the more convincing evidence, since no generic story predicts them.
+- **a2's rules apply to all Q2 work**, including the `q2q3-*` experiments:
+  - register before querying;
+  - report changed-case denominators;
+  - use matched random and shuffled controls;
+  - no candidate revision on held-out results without a new candidate ID and a new untouched partition;
+  - append-only log.
+- **Whole-vector patches are diagnostics.**
+  - G9 reports whole-residual transplantation only as a diagnostic.
+  - `q2q3-kary-iia-001` and `q2q3-kary-program-001` patched the whole layer-1 output vector at a position, so they are diagnostic-level evidence.
+  - G10 requires interventions on aligned subspaces, fitted on a discovery or alignment split and tested on a causal split.
+- **Partitions:** a2's Stage 9 scheme (factorization-hashed discovery / alignment / causal / reserved splits). The a2 checkpoint's **reserved split is still untouched** and is used once, for the frozen confirmation of its revised route.
+- **Frontier versus interior positions.** At the frontier, coverage binds and the validation checkpoint's program was exact. Inside the frontier the model can read redundant, overlapping sources (`q2q3-kary-program-001`).
+  - Proposed: C1 is scored at frontier positions.
+  - Interior positions get an a2 evidence class, without a pass/fail claim.
+  - Alternative: add redundant reads to the grammar as a new candidate ID.
+- **Compute policy.**
+  - a2 requires approval for any run over 1,000 steps, any multi-seed run, and any exhaustive A₅ length-4 evaluation. `q2q3-validation-cpu-001` exceeded the first two while Bartu's sign-off was pending; record the approval or objection.
+  - The CPU steps in 6.5 need no new training. The exhaustive length-4 checks in G10 need approval.
 
-### 2.7 Across seeds and settings
-Run 2.1–2.6 on every competent checkpoint from Phase 1. Report:
-- which program families occur, and how often per group and depth (weak vs. strong universality);
-- predicted coverage vs. measured frontier for every run (main figure);
-- for S₃ and S₅, whether P uses the parity quotient (the PAA analogue), and how its coverage differs from A₅'s.
+### 6.3 Hypotheses and grammar
 
-### 2.8 Component map (optional for the paper)
-Resample-ablate single heads and single neurons, and assign each to a variable of P. Extend `analyze_groups.py:head_ablation` instead of starting from scratch. Edge-level claims or ACDC only after G5 passes on Tracr.
+Bartu's registered hypotheses (`theory_and_predictions.md`) remain the hypothesis set:
 
-**Q2 exit.** C0–C3 decided, C4 decided, figures for each. If C1 holds for at most a few seeds, report it as such; the paper can still stand on C0, C2 and the cross-seed distribution.
+| Hypothesis | Meaning | Status from the combined evidence |
+|---|---|---|
+| H0 | No compact abstraction exists | Not supported at the frontier (L2 T8 s0) |
+| H-SCAN | Ordered Hillis–Steele | Consistent with the a2 checkpoint (G9) and the legacy L2 model; rejected for the legacy L3/L4 models and L2 T8 s0 |
+| H-BLOCK | Irregular block-prefix: anchors and unequal blocks | Fits every checkpoint where the frontier mechanism is identified (synthesis section 4) |
+| H-A5 | Ordered, bounded-coverage composition | Umbrella for H-SCAN and H-BLOCK |
+| H-Z2, H-S3, H-POS | Counting, solvable-group shortcut, positional shortcut | H-Z2 supported by legacy analyses; H-S3 and H-POS untested |
+
+The grammar used to write candidates is **anchor-and-window**, the formal version of H-BLOCK. It is built on `reference.py` (`window_holdings`, `binary_prefix_routes`, `check_route`, `kary_scan`):
+- At the last layer, the output at t is P(j) · W(j+1..t).
+- P(j) is a prefix held at an anchor j, built by earlier layers.
+- W is a window held at t.
+- Multi-layer programs chain anchors.
+- Coverage is the anchor's prefix length plus the window length.
+- Hillis–Steele is a special case: at L = 2 its anchor is [0,1] and its window has length 2.
+
+Extra variables, each added as a new candidate ID only when discovery data require it: a parity quotient (S₃, S₅) and a coset value (section 6.6, errors).
+
+### 6.4 Checkpoints for Q2
+
+| ID | Checkpoint | Owner | Frontier | Known | Next |
+|---|---|---|---|---|---|
+| K1 | a2 `A5_L2_d64_T64_s0` (curriculum to length 5; SHA-256 `59d44cc1…`) | Bartu | 4 (position 4 at 19.5%) | G8; G9 (reproduced on `q2-q3`). Hillis–Steele route at t = 3: behavioral, localized in irrep 3 (IIA 0.89 / 0.88; random 0.006). One-hot G11 failed. Reserved split unused | Revised route registered from discovery data: Hillis–Steele frontier route at t = 3, pair at 1 · pair at 3 → G10 on the reserved split → G11 with the truncated-scan counterexample → the 38 length-3 errors and the 19.5% at position 4 |
+| K2 | `A5_L2_T8_s0` (fixed length, 100k steps) | Begüm | 6 | **G10 strong at t = 5** (ridge rank 32; irrep 3 rank 9). **G11 met** (route selection). Interior positions are redundant | Fit aligned subspaces for A(2) and A(5) on a discovery split → G10 at t = 5 with product-preserving specificity → G11 (6.6) |
+| K3 | `A5_L3_T8_s0`, `s2` (c_in 8) and `A5_L3_T16_s0..s2` (c_in 5–6) | Begüm | 5–8 | s2: pure Hillis–Steele. s0: anchor [0,3] + window [4,7]. T16 s0/s1: the legacy anchor [0,3] + [4,6]. G10: routes behaviorally confirmed for T8 s0/s2 (IIA 1.00); anchors localize but windows do not | Discovery (probes, attention, dependency) → register the anchor program → G10 at frontier positions. This re-tests the legacy L3 finding on saved checkpoints |
+| K4 | `A5_L2_T16_s0..s2`, `A5_L2_T8_s1`, `s2` | Begüm | 3–4 | T16 s1: Hillis–Steele route behaviorally confirmed (IIA 0.97 / 0.92), not localized. T16 s0: three pairs at t = 5 (partly learned). T8 s2, T16 s2: redundant reads | Second checkpoint for the Hillis–Steele family next to K1; second program family for C4 |
+| K5 | `S3_L2_T16_s0..s2` (c_in 12–16) | Either | 12–16 | Not analysed | H-S3 discovery: parity quotient and solvable decomposition. Optional for the A₅ paper |
+| P1 | Phase 1 checkpoints | Both | — | — | Confirmation set: programs frozen on K1–K4 are tested on fresh seeds, depths and widths without revision |
+
+Pairs for Q2-1:
+- **Hillis–Steele family:** K1 and K4 (s2).
+- **Anchor family at L = 2:** K2, plus a second L2 checkpoint with c > 4 from Phase 1.
+- **Anchor family at L = 3:** two of K3.
+
+### 6.5 Work sequence
+
+**2a: CPU, now; no training needed.**
+1. **Agree 6.1–6.3** (exit criteria, standard, scoring at frontier positions); log the decision.
+2. **Move the a2 tooling over** (section 11): `a5_residual_experiment.py` becomes `analysis/iia.py` and `partition.py`, with its test; the a2 checkpoint goes into `artifacts/`. Check that G9 reproduces byte-for-byte on `q2-q3`.
+3. **K1:** register the revised route from discovery and alignment data only, then G10 on the reserved split (Bartu leads; it is his pipeline and partition).
+4. **K2:** aligned-subspace G10 at t = 5.
+5. **K3:** discovery, registration, then frontier-position G10.
+6. **Signature baseline** (Q2-4) on K1–K4.
+7. **Behavior past the frontier and errors** (6.6) on K1 and K2. **G11 registration** for the first program accepted under G10.
+8. **Anchor grammar** in `reference.py`: multi-layer anchors and the coverage formula, with tests. It gives Phase 1 a quantitative prediction: c(L) ≤ c(L−1) + w.
+
+**2b: with GPUs** (after D1).
+9. Freeze the K1–K4 programs and test them unchanged on Phase 1 checkpoints (Q2-1's second checkpoints, Q2-5).
+10. Exhaustive agreement at length 4 (and 5 if feasible) for every accepted program (approval needed under a2's policy).
+11. Distribution across seeds and depths, width and head dependence of the window size, S₃/S₅ quotient programs.
+
+### 6.6 Methods for each step
+
+- **Signatures (Li et al.).** Prefix substitution patching (normalized logit difference), suffix and window deletion, per-layer state probes, parity probes (S₃, S₅), attention-offset maps. Label each model AA, PAA or neither.
+- **Discovery (a2 Stage 9 sequence).**
+  1. Accuracy and errors.
+  2. Attention offsets, without assigning meaning.
+  3. Probes for tokens, windows, prefixes and segments by position (`analysis/probes.py`).
+  4. Token dependency (`analysis/dependency.py`).
+  5. Whole-vector patching as a diagnostic (`analysis/patching.py`).
+  6. Write the smallest anchor-and-window program consistent with the evidence.
+  7. Freeze the program text, alignments and predictions.
+  - Rule: predicates may be quantified only over positions inside the frontier, fixed in advance (lesson from `q2q3-kary-discovery-001`).
+- **Reading the program from the weights.** QK circuits over relative offsets, to predict each head's offset without data. Project embeddings and MLP inputs and outputs onto A₅'s irreducible representations (dimensions 1, 3, 3, 4, 5), following Chughtai et al. Is a window product computed in irrep space? Compare the weight-derived program with the activation-derived one.
+- **G10 (a2 Stage 10).**
+  - Aligned subspaces, fitted on the alignment split, with the irrep subspace as a second, unfitted alignment.
+  - Corruption families: single-token, product-preserving adjacent, product-changing adjacent, same suffix with a different omitted prefix, non-commuting order pairs.
+  - Metrics reported unconditionally and with diagnostic filters.
+  - Two fixed batches.
+- **Past the frontier and errors.**
+  - For anchor programs, the model's wrong answer should be the product of what it holds.
+  - Test on every error, including K1's 38 length-3 errors.
+  - The partial accuracy past the frontier (K1 position 4: 19.5%; K2 position 6: 21%) is far above 1/60. Measure it as a function of the omitted factor's conjugacy class and its A₄ coset. If the coset matters, add a coset variable as a new candidate ID.
+  - Compare programs by held-out log-likelihood of the model's outputs: Hillis–Steele, anchor-and-window, k-ary scans, sequential, fixed trailing window, and the AA signature model.
+- **G11 (a2 Stage 11).**
+  1. Find the bottleneck.
+  2. Derive the failure condition.
+  3. Generate inputs without querying the checkpoint.
+  4. Register.
+  5. Evaluate.
+  6. Check the failure follows the predicted route.
+  - For anchor programs, also register **successes past the frontier**: inputs whose omitted product is the identity, or lies in a tolerated coset. No generic story predicts those.
+- **Component map (optional).** Resample-ablate single heads and neurons and assign each to a variable of the program. ACDC or edge-level claims only after G5 passes on Tracr.
+
+### 6.7 Status log
+
+**2.0, validation checkpoint K2 (2026-12-21).** Log entries `q2q3-kary-discovery-001`, `q2q3-kary-iia-001`, `q2q3-kary-program-001`.
+- **Discovery:** under the registered rule the result was "other". The rule also covered the last trained position, where the model behaves differently.
+- **Causal test of the two-triples program at t = 5:** supported. IIA 0.97 and 0.996, control 0.016. Unread positions unchanged ≥ 0.97. The three-pairs alternative scores 0.00.
+- **Full program for t = 0..5:** rejected, 8 of 24 tests. Positions 0, 1, 2 and 5 pass, which replicates t = 5. Positions 3 and 4 fail because layer 2 reads redundant, overlapping sources.
+- All of this is whole-vector, i.e. diagnostic-level under 6.2.
+- `A5_L2_T16_s0` looks like three pairs: one layer-2 head reads offset 4 at t = 5. It is only partly learned.
+
+**Phase 2a, steps 2–8 (2026-12-21).** Full results are in [docs/evidence_synthesis.md](docs/evidence_synthesis.md) section 8. Every test was registered before it ran, except one process error, which is noted in the log.
+- **Step 2 done.** Bartu's G9 module and K1 are on `q2-q3`, and G9 reproduces number for number.
+- **K2 meets G10** at its frontier position under three alignments: a ridge subspace (rank 32) and the irrep-3 subspace (rank 9), with the irrep run twice. It also **meets G11**: past the frontier it chooses between its program's two routes by content (0.98 against controls of 0.21).
+- **K1:** the Hillis–Steele route is localized in its irrep-3 subspace (IIA 0.89 / 0.88 against random 0.006) but misses the 0.90 IIA threshold and the double patch, so it stays a behavioral hypothesis.
+- **K3/K4:**
+  - the 3-layer models show both program families;
+  - L3 T16 s0 and s1 repeat the legacy 3-layer anchor program;
+  - anchor variables localize, window variables do not;
+  - 5 of 13 proposed routes are wrong because the model reads redundant sources.
+- **Descriptive:**
+  - coverage matches the frontier within one position on 13 of 13 checkpoints;
+  - Li et al. signatures label Hillis–Steele and anchor programs identically (C4);
+  - the product's irrep follows the initialization seed (weak universality).
+- **Falsified:**
+  - dropped-factor (one-hot) G11 predictions on K1 and K2;
+  - the irrep-3 and per-checkpoint irrep predictions (1 of 5 each);
+  - the standard-representation alignment.
+
+Next steps:
+1. A Tracr transfer check of the new patching and subspace code. Bartu's G4 rule requires it when the pipeline changes, so the G10 passes are provisional until it runs (needs the Tracr environment).
+2. Window-variable alignments for K3, so the anchor family gets its second checkpoint without waiting for Phase 1.
+3. A head and neuron component map for K2 and K1 (section 6.6); ACDC only after G5.
+4. Register irrep alignment, route selection and coverage-predicts-frontier for Phase 1.
+
+**Q2 exit.** Section 6.1 conditions Q2-1 to Q2-5 decided, with a figure for each. If Q2-1 holds for only one family, report it as such. Q2-2 (coverage equals frontier across checkpoints) and Q2-5 can still carry the Q2 part of the paper.
 
 ## 7. Phase 3: start Q3 (weeks 7–14, overlapping Phase 2)
 
@@ -136,22 +298,22 @@ Routes, in order of risk:
 
 | Route | What | Exit |
 |---|---|---|
-| 3a Compile | Compile the program family found in Phase 2 into weights. First with Tracr, where the composition step is a categorical lookup over 60 × 60 pairs. Then hand-set weights in our own architecture (`model.py`, RoPE, LayerNorm), so the exact model has the learned model's shape. | Compiled model exact on every input up to its coverage, checked exhaustively. |
+| 3a Compile | Compile the program family found in Phase 2 into weights. First with Tracr, where the composition step is a categorical lookup over 60 × 60 pairs, or 60^k tuples for a k-ary step. Then hand-set weights in our own architecture (`model.py`, RoPE, LayerNorm), so the exact model has the learned model's shape. | Compiled model exact on every input up to its coverage, checked exhaustively. |
 | 3b Repair | Use the Phase 2 alignments to replace the learned composition with an exact one: decode the interval product from its subspace and write back a clean encoding. Chughtai et al. found that replacing neurons with exact representation matrices lowered loss. | Repaired checkpoint has no errors on the exhaustive domain, including the 38 length-3 errors. |
 | 3c Train to exact | Depth ⌈log₂ T⌉ with a curriculum that must finish; auxiliary losses supervising the intervals of P; a looped (weight-shared) transformer whose number of iterations grows with length; intermediate tasks that steer the mechanism (Li et al., Sec. 5.3). | A trained model with no errors on the exhaustive domain. |
-| 3d Certify | Two levels. (i) Bounded: exhaustive checking up to length 5 for A₅. (ii) Structural, using P as the induction invariant. Verify each composition step exactly on its finite input set (all 3,600 ordered pairs, with a logit margin). Bound attention so it selects the right source for every length ≤ N, with interval or bound-propagation arithmetic through LayerNorm. Together these imply exactness on all inputs up to N. | A certificate that an independent checker reruns. |
+| 3d Certify | Two levels. (i) Bounded: exhaustive checking up to length 5 for A₅. (ii) Structural, using P as the induction invariant. Verify each composition step exactly on its finite input set (all 3,600 ordered pairs, or all 216,000 triples if k = 3, with a logit margin). Bound attention so it selects the right source for every length ≤ N, with interval or bound-propagation arithmetic through LayerNorm. Together these imply exactness on all inputs up to N. | A certificate that an independent checker reruns. |
 
-3a can start as soon as Phase 2 identifies the dominant program family (around week 7). 3b needs the G10 alignments. 3d(ii) is the most novel piece and the riskiest; start a design note early.
+3a can start as soon as one program family passes G10 (Phase 2a). An anchor-and-window program needs one prefix broadcast and one window lookup per stage, so it is a natural first compile target. 3b needs the G10 alignments. 3d(ii) is the most novel piece and the riskiest; start a design note early.
 
 ## 8. Timeline
 
 | Weeks | Work | Decision |
 |---|---|---|
-| 1 | Phase 0 | GPU estimate recorded |
-| 2–3 | Phase 1 grid | D1: C0 holds or pivot |
-| 3–5 | 2.1 signatures, 2.2 discovery, 2.3 weights, on A₅ L2/L3 | First program frozen |
-| 5–7 | 2.4 G10, 2.5 fidelity, 2.6 G11 on A₅ | D2: does C1 hold for A₅? |
-| 7–9 | 2.7 across all checkpoints, S₃ and S₅ | Q2 claims settled |
+| 1 | Phase 0; CPU validation (done 2026-12-21) | GPU estimate recorded; original C0 not supported |
+| Until a GPU is available | Phase 2a (section 6.5, steps 1–8) on K1–K4 (CPU) | First program at G10; first G11 registration |
+| 2–3 | Phase 1 grid, converged runs | D1: which of the three revised outcomes |
+| 3–6 | Phase 2b: frozen K1–K4 programs tested on Phase 1 checkpoints; exhaustive length 4 | D2: Q2-1 decided for each family |
+| 6–9 | Distribution across seeds and depths; width and head dependence; S₃ and S₅ | Q2 concluded (Q2-1 to Q2-5) |
 | 7–10 | 3a compile, 3b repair | First exact model |
 | 10–14 | 3c, 3d | Certificate, or a reported limit |
 
@@ -159,7 +321,12 @@ Routes, in order of risk:
 
 | Risk | Effect | Response |
 |---|---|---|
-| C0 false: A₅ learns past 2^L in-distribution | Regime claim gone | Pivot at D1 to programs that exceed 2^L; the width runs become central |
+| A₅ learns past 2^L in-distribution | Original C0 gone (already seen in the validation run, one of six seeds) | C0 restated; anchor-and-window coverage (section 6.3) replaces 2^L; the width and head runs are central |
+| The frontier is a learnability limit: c depends on T_train or on steps even at the plateau | Revised C0 gone; Q1 no longer about expressivity | Report it as an optimization finding; Q2 and Q3 continue on the checkpoints that exist (D1, third outcome) |
+| Runs still fail to converge under the 500k budget | D1 cannot be decided | Extend from checkpoints; drop T_train = 64 cells if they stay budget-limited and say so |
+| Interior positions use redundant, overlapping reads that no tiling grammar describes (seen at t = 3, 4 of the validation checkpoint) | Full-program G10 fails even when the frontier mechanism is exact | Preregister C1 at frontier positions, where coverage binds, and report interior positions as behavioural agreement; or add redundant reads to the grammar |
+| Aligned-subspace G10 fails where whole-vector diagnostics passed (K2) | The frontier result is only diagnostic | Report it as an a2 "behavioral hypothesis"; try the irrep subspace as the unfitted alignment; Q2-2 (coverage equals frontier) does not depend on it |
+| The legacy L3/L4 anchor finding does not reproduce on K3 | The cross-depth pattern loses half its support | Report it; the pattern then rests on L2 alone, and Phase 1 decides |
 | Programs differ across seeds and few pass G10 | C1 weak | Report the distribution; C0 and C2 can carry the paper |
 | Probes find intervals that interventions reject | Discovery is misleading | Already expected: G10 decides, probes only propose |
 | Exhaustive checks become too expensive past length 5 | Bounded verification stops at 5 | Rely on the structural certificate (3d ii) |
@@ -167,12 +334,14 @@ Routes, in order of risk:
 
 ## 10. First two weeks, concretely
 
-1. Agree this plan with Bartu; log the decision.
-2. Begüm opens a branch for Phase 0.
-3. Implement 0.1–0.5 with tests; run the benchmark.
-4. Register the Phase 1 predictions in `experiment_log.jsonl`.
-5. Launch the Phase 1 grid.
-6. While it runs: write the interval-program representation and executor (2.2), with unit tests against `group_prefix.py`, and the signature baseline (2.1). Test both on the existing a2 checkpoint.
+1. Agree this plan, including the revised C0 and the constant schedule, with Bartu; log the decision.
+2. ~~Begüm opens a branch for Phase 0.~~ Done (`q2-q3`).
+3. ~~Implement 0.1–0.5 with tests.~~ Done. The A100 benchmark is still to run, at the 500k budget.
+4. ~~CPU validation of C0.~~ Done: not supported (section 1).
+5. ~~Section 2.0 on the validation checkpoint; interval-program executor and route grammar with tests.~~ Done (section 6.7).
+5a. Phase 2a, steps 1–8 of section 6.5: agree the Q2 exit criteria with Bartu, move the a2 IIA tooling and checkpoint, then K1 (Bartu), K2 and K3 (Begüm), signatures, errors, G11.
+6. Update `configs/phase1.yaml` (constant schedule, 500k steps, head runs). Register the Phase 1 predictions in `experiment_log.jsonl`.
+7. Launch stage A, check convergence, then the full Phase 1 grid.
 
 ## 11. Code organization
 
@@ -217,11 +386,11 @@ artifacts/registry.jsonl  # path + SHA-256 for every checkpoint and result; the 
 | `research/a2/tests/test_group_training.py`, `test_model_hooks.py`, `test_group_checkpoint_evaluation.py` | `tests/` | With their modules, Phase 0.1 |
 | `research/a2/src/a2calibration/group_prefix.py` and `tests/test_group_prefix.py` | `src/gwp/reference.py`, `tests/test_reference.py` | Phase 0 (needed by the Phase 1 predictions) |
 | `research/a2/*.md`, `research/a2/experiment_log.jsonl` | `docs/a2/` | §10 step 1, to log the governance decision |
-| `research/a2/runs/a5_l2_seed0/A5_L2_d64_T64_s0.pt` | `artifacts/`, registered by hash | When 2.1 is tested on it |
-| `expressivity-theory/a5_residual_experiment.py` and its test | `src/gwp/analysis/iia.py`, `partition.py` | Phase 2.4 |
-| `expressivity-theory/analyze_groups.py` | `src/gwp/analysis/attention.py` and `ablation.py` | Phases 2.1 and 2.8 |
-| `expressivity-theory/probe_segments.py`, `probe_prefix_by_pos.py`, `probe_competent.py` | one module, `src/gwp/analysis/probes.py` | Phase 2.2 |
+| `research/a2/runs/a5_l2_seed0/` (checkpoint K1, its partitions, alignments and G9 results) | `artifacts/a5_l2_seed0/`, registered by hash | Phase 2a step 2 |
+| `expressivity-theory/a5_residual_experiment.py` and `research/a2/tests/test_a5_residual_experiment.py` | `src/gwp/analysis/iia.py`, `partition.py`, `tests/test_iia.py` | Phase 2a step 2; done when G9 reproduces byte-for-byte |
+| `expressivity-theory/analyze_groups.py` | `attention.py` written fresh on `q2-q3`; head ablation goes to `src/gwp/analysis/ablation.py` | Component map (section 6.6), optional |
+| `expressivity-theory/probe_segments.py`, `probe_prefix_by_pos.py`, `probe_competent.py` | one module, `src/gwp/analysis/probes.py` | Done: rewritten, with provenance noted in its docstring |
 | `research/a2/src/a2calibration/tracr_calibration.py`, its test and `research/a2/configs/` | `src/gwp/calibration/`, `configs/calibration/` | When the pipeline changes enough to need recalibration, or Phase 3a |
-| `expressivity-theory/iia_schedules.py` | Read for ideas in 2.4; merged only if needed | Phase 2.4 |
+| `expressivity-theory/iia_schedules.py`, `q2_a5_l2.py` | Read; their legacy L2–L4 results are cited in `docs/evidence_synthesis.md`. Merge only the block-prefix IIA if K3 needs it | Phase 2a step 5 |
 | `modadd.py`, `majority.py` | `src/gwp/calibration/` if a positive control is needed | Only if needed |
 | `q2_a5_l2.py`, `z2_counting.py`, `continue_q1.py` (replaced by `--resume`), `plot_q1.py`, `followup.sh`, `jobs_q1.txt`, `FOURIER_GUIDE.md`, `fourier_walkthrough.ipynb`, both READMEs, `runs/`, `runs.zip`, `__MACOSX/`, `some_small_notes.txt` | Stay on `bartu-experiment` | Not moved |

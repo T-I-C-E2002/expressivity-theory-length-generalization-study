@@ -1,0 +1,52 @@
+{
+ "experiment_id": "q2q3-g10-k2-anchor-t5-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/A5_L2_d64_m512_T8_rope_c0_s0.pt",
+ "description": "K2 (validation A5 L2 T8 s0, c_in 6): anchor route at t = 5, [0,2] held at position 2 times [3,5] held at position 5, both in the layer-1 output",
+ "t": 5,
+ "variables": [
+  {
+   "name": "A02@2",
+   "hook": "resid_post0",
+   "pos": 2,
+   "interval": [
+    0,
+    2
+   ]
+  },
+  {
+   "name": "W35@5",
+   "hook": "resid_post0",
+   "pos": 5,
+   "interval": [
+    3,
+    5
+   ]
+  }
+ ],
+ "route": [
+  "A02@2",
+  "W35@5"
+ ],
+ "seeds": {
+  "fit": 34000,
+  "select": 34001,
+  "random": 34002,
+  "batches": [
+   [
+    34010,
+    34011,
+    34012,
+    34013
+   ],
+   [
+    34020,
+    34021,
+    34022,
+    34023
+   ]
+  ]
+ },
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 10000
+}
