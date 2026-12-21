@@ -1,97 +1,44 @@
-"""Dependency-light finite-group prefix reference implementations.
+"""Hypothesized algorithms for the prefix-product task, and tools to compare them with models.
 
-Elements are permutation tuples, composed with the same apply-left-then-right rule as
-gwp.groups. These references are what extracted programs and predictions are checked against.
+Elements are indices into a group table from groups.get_group, and the product of a and b is
+tab[a, b] (apply a first, then b). Interval [i, j] is the product x_i x_{i+1} ... x_j.
+
+- Hillis-Steele and stride scans: the parallel-scan construction behind the 2^L depth
+  prediction, the offsets and dependencies it implies, and inputs that separate a truncated
+  scan from the true prefix.
+- Interval programs: homogeneous k-ary scans (kary_scan) and position-dependent programs
+  described by the intervals each position holds; routes are the ways a prefix [0, t] can be
+  assembled from held intervals, and coverage is how many leading positions a program gets.
 """
 
 from __future__ import annotations
 
-from itertools import permutations
-from typing import Iterable, Sequence, TypeVar
+from typing import Iterable, Sequence
+
+Interval = tuple[int, int]
 
 
-Element = tuple[int, ...]
-T = TypeVar("T")
+# Hillis-Steele and stride scans
 
 
-def compose(left: Element, right: Element) -> Element:
-    """Compose permutations using the repository's apply-left-then-right rule."""
-    if len(left) != len(right):
-        raise ValueError("permutations must have equal degree")
-    return tuple(right[left[i]] for i in range(len(left)))
-
-
-def identity(degree: int) -> Element:
-    if degree < 1:
-        raise ValueError("degree must be positive")
-    return tuple(range(degree))
-
-
-def inverse(element: Element) -> Element:
-    out = [0] * len(element)
-    for i, image in enumerate(element):
-        out[image] = i
-    return tuple(out)
-
-
-def permutation_parity(element: Element) -> int:
-    inversions = sum(
-        element[i] > element[j]
-        for i in range(len(element))
-        for j in range(i + 1, len(element))
-    )
-    return inversions % 2
-
-
-def make_group(name: str) -> tuple[Element, ...]:
-    if name == "Z2":
-        return ((0, 1), (1, 0))
-    if name == "S3":
-        return tuple(permutations(range(3)))
-    if name == "A5":
-        return tuple(p for p in permutations(range(5)) if permutation_parity(p) == 0)
-    if name == "S5":
-        return tuple(permutations(range(5)))
-    raise ValueError(f"unknown group: {name}")
-
-
-def sequential_prefix(xs: Sequence[Element]) -> list[Element]:
-    if not xs:
-        return []
-    state = identity(len(xs[0]))
-    out = []
-    for element in xs:
-        state = compose(state, element)
-        out.append(state)
-    return out
-
-
-def hillis_steele(xs: Sequence[Element], stages: int | None = None) -> list[Element]:
+def hillis_steele(xs: Sequence[int], tab, stages: int | None = None) -> list[int]:
     """Run an ordered inclusive Hillis-Steele scan for a fixed stage count."""
     if stages is None:
         stages = (len(xs) - 1).bit_length()
     if stages < 0:
         raise ValueError("stages must be nonnegative")
-
-    state = list(xs)
-    for layer in range(stages):
-        stride = 1 << layer
-        previous = state.copy()
-        for position in range(stride, len(state)):
-            state[position] = compose(previous[position - stride], previous[position])
-    return state
+    return configurable_stride_scan(xs, [1 << layer for layer in range(stages)], tab)
 
 
-def configurable_stride_scan(
-    xs: Sequence[Element], strides: Iterable[int]
-) -> list[Element]:
-    state = list(xs)
+def configurable_stride_scan(xs: Sequence[int], strides: Iterable[int], tab) -> list[int]:
+    """At each stage, position p takes state[p - stride] * state[p] (when p >= stride)."""
+    state = [int(x) for x in xs]
     for stride in strides:
         if stride <= 0:
             raise ValueError("strides must be positive")
         previous = state.copy()
         for position in range(stride, len(state)):
-            state[position] = compose(previous[position - stride], previous[position])
+            state[position] = int(tab[previous[position - stride], previous[position]])
     return state
 
 
@@ -114,28 +61,25 @@ def dependency_positions(layer: int, position: int, total_layers: int) -> list[i
     return [position + q * stride for q in range(count)]
 
 
-def truncated_scan_counterexample(
-    group: Sequence[Element], stages: int
-) -> tuple[list[Element], int]:
-    """Construct an input separating a truncated scan from a full prefix."""
+def truncated_scan_counterexample(tab, ident: int, stages: int) -> tuple[list[int], int]:
+    """Construct an input separating a truncated scan from a full prefix.
+
+    Returns (xs, position): a scan with `stages` stages is wrong at `position` on xs."""
     if stages < 0:
         raise ValueError("stages must be nonnegative")
-    if len(group) < 2:
+    if len(tab) < 2:
         raise ValueError("group must contain a nonidentity element")
-    degree = len(group[0])
-    e = identity(degree)
-    nonidentity = next(element for element in group if element != e)
+    nonidentity = next(g for g in range(len(tab)) if g != ident)
     coverage = 1 << stages
-    xs = [nonidentity] + [e] * coverage
-    return xs, coverage
+    return [nonidentity] + [ident] * coverage, coverage
 
 
-Interval = tuple[int, int]
+# Interval programs
 
 
 def kary_scan(
-    xs: Sequence[Element], layers: Sequence[Iterable[int]]
-) -> list[tuple[Interval, Element] | None]:
+    xs: Sequence[int], layers: Sequence[Iterable[int]], tab=None
+) -> list[tuple[Interval, int | None] | None]:
     """Run a homogeneous k-ary interval program and return, per position, (interval, product).
 
     `layers[l]` is the set of positive backward offsets that layer l reads besides the position
@@ -143,8 +87,11 @@ def kary_scan(
     every offset o with t - o >= 0 (oldest first), then the state at t. Layer offsets {1}, {2},
     {4}, ... reproduce Hillis-Steele. A position whose parts are not adjacent intervals (a gap
     or an overlap) holds no interval product and becomes None, as does anything built from it.
+    Without `tab` only the intervals are computed and every product is None.
     """
-    state: list[tuple[Interval, Element] | None] = [((t, t), x) for t, x in enumerate(xs)]
+    state: list[tuple[Interval, int | None] | None] = [
+        ((t, t), None if tab is None else int(x)) for t, x in enumerate(xs)
+    ]
     for offsets in layers:
         offsets = sorted(set(offsets), reverse=True)
         if any(o <= 0 for o in offsets):
@@ -158,16 +105,16 @@ def kary_scan(
                 state[t] = None
                 continue
             value = parts[0][1]
-            for p in parts[1:]:
-                value = compose(value, p[1])
+            if tab is not None:
+                for p in parts[1:]:
+                    value = int(tab[value, p[1]])
             state[t] = ((parts[0][0][0], t), value)
     return state
 
 
 def kary_coverage(layers: Sequence[Iterable[int]], length: int) -> int:
     """Number of leading positions whose held interval starts at 0 (the program's frontier c)."""
-    dummy = [(0,)] * length
-    held = kary_scan(dummy, layers)
+    held = kary_scan([0] * length, layers)
     c = 0
     while c < length and held[c] is not None and held[c][0][0] == 0:
         c += 1
@@ -216,11 +163,11 @@ def binary_prefix_routes(t: int, held) -> list[Route]:
     return routes
 
 
-def route_value(route: Route, value) -> Element:
+def route_value(route: Route, value, tab) -> int:
     """Ordered product of value(position, interval) over the route's parts."""
-    out = value(*route[0])
+    out = int(value(*route[0]))
     for part in route[1:]:
-        out = compose(out, value(*part))
+        out = int(tab[out, value(*part)])
     return out
 
 
@@ -234,7 +181,10 @@ def prefix_coverage(held, length: int) -> int:
 
 def held_from_suffix_probes(probes: dict, threshold: float = 0.9):
     """held(p) from suffix-interval probe accuracies: probes[p][i] is the accuracy for [i, p]."""
-    table = {int(p): {(i, int(p)) for i, a in enumerate(accs) if a >= threshold} for p, accs in probes.items()}
+    table = {
+        int(p): {(i, int(p)) for i, a in enumerate(accs) if a >= threshold}
+        for p, accs in probes.items()
+    }
     return lambda p: table.get(p, set())
 
 
