@@ -1,6 +1,6 @@
 """Train a transformer on a group word problem.
 
-    python -m gwp.train --group A5 --L 2 --T 16 --curric 0 --device cuda
+    python src/train.py --group A5 --L 2 --T 16 --curric 0 --device cuda
 
 Checkpoints (schema 2) hold the model, optimizer, schedule, curriculum, RNG and plateau state,
 so a run resumes exactly with --resume. Every --eval-every steps the model is scored per position
@@ -23,11 +23,11 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from gwp.groups import get_group, prefix_products, run, sample
-from gwp.model import Transformer
+from groups import get_group, prefix_products, run, sample
+from model import Transformer
 
 SCHEMA_VERSION = 2
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RUN_DIR = REPO_ROOT / "artifacts" / "runs"
 
 
@@ -147,13 +147,6 @@ def _atomic_json_dump(value, path):
     os.replace(temporary, path)
 
 
-def load_model_state(path):
-    saved = torch.load(path, map_location="cpu", weights_only=False)
-    if isinstance(saved, dict) and "model_state" in saved:
-        return saved["model_state"]
-    return saved
-
-
 def build_model(config):
     """Construct the (untrained) model a run configuration describes."""
     n = len(get_group(config["group"])[0])
@@ -230,9 +223,6 @@ def _resolved_config(a):
         "eval_seed": 10_000 + a.seed,
         "track_seed": 20_000 + a.seed,
         "run_dir": str(Path(a.run_dir).expanduser().resolve()),
-        "init_checkpoint": (
-            str(Path(a.init).expanduser().resolve()) if a.init else None
-        ),
     }
 
 
@@ -283,10 +273,13 @@ def train(a):
         saved = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
         if saved.get("schema_version") != SCHEMA_VERSION:
             raise ValueError("unsupported checkpoint schema")
+        # q2-q3 checkpoints record init_checkpoint (always None there); --init is gone here.
+        saved_config = dict(saved["config"])
+        if saved_config.pop("init_checkpoint", None) is not None:
+            raise ValueError("cannot resume a run that was initialized from another checkpoint")
         comparison_config = dict(config)
-        comparison_config["run_dir"] = saved["config"]["run_dir"]
-        comparison_config["init_checkpoint"] = saved["config"]["init_checkpoint"]
-        if saved["config"] != comparison_config:
+        comparison_config["run_dir"] = saved_config["run_dir"]
+        if saved_config != comparison_config:
             raise ValueError("resume configuration does not match checkpoint")
         config = saved["config"]
         name = saved["name"]
@@ -312,8 +305,6 @@ def train(a):
         collisions = [p for p in (checkpoint_path, config_path, result_path) if p.exists()]
         if collisions and not a.overwrite:
             raise FileExistsError(f"run artifacts already exist: {collisions}")
-        if a.init:
-            model.load_state_dict(load_model_state(Path(a.init).expanduser().resolve()))
         _atomic_json_dump(
             {
                 "schema_version": SCHEMA_VERSION,
@@ -514,7 +505,6 @@ def parse_args(argv=None):
     ap.add_argument("--name", default="", help="override the run name")
     ap.add_argument("--curric", type=int, choices=(0, 1), default=1)
     ap.add_argument("--offset", type=int, choices=(0, 1), default=1)
-    ap.add_argument("--init", default="", help="initialize model weights from a checkpoint")
     ap.add_argument("--resume", default="", help="resume a complete training checkpoint")
     ap.add_argument("--Tcur0", type=int, default=2)
     ap.add_argument("--warmup-steps", type=int, default=200)

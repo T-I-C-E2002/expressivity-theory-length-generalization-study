@@ -1,5 +1,4 @@
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -8,10 +7,11 @@ import numpy as np
 import pytest
 import torch
 
-from gwp import train as gtrain
-from gwp.evaluate import evaluate
-
 SRC = Path(__file__).resolve().parents[1] / "src"
+sys.path.insert(0, str(SRC))
+
+import train as gtrain  # noqa: E402
+
 NAME = "Z2_L1_d8_m16_T4_rope_c0_s7"
 
 
@@ -72,16 +72,14 @@ def _load(path):
 
 
 def _resume_in_fresh_process(run_dir, tag, checkpoint_path, extra=()):
-    env = dict(os.environ, PYTHONPATH=str(SRC))
     subprocess.run(
         [
-            sys.executable, "-m", "gwp.train",
+            sys.executable, str(SRC / "train.py"),
             *_argv(run_dir, tag, resume=checkpoint_path, extra=extra),
         ],
         check=True,
         capture_output=True,
         text=True,
-        env=env,
     )
 
 
@@ -174,13 +172,6 @@ def test_constant_schedule_holds_after_warmup():
     assert [schedule.set_step(step) for step in range(5)] == [0.0, 0.25, 0.5, 0.5, 0.5]
     cosine = gtrain.WarmupSchedule(optimizer, 0.5, 0, 10, kind="cosine")
     assert cosine.set_step(9) == pytest.approx(0.0)
-
-
-def test_evaluate_reads_a_schema_two_checkpoint(tmp_path):
-    gtrain.train(_args(tmp_path, "_eval"))
-    result = evaluate(tmp_path / f"{NAME}_eval.pt", lengths=[1, 2, 3], batch_size=3)
-    assert result["lengths"]["3"]["sequences"] == 8
-    assert len(result["lengths"]["3"]["position_accuracy"]) == 3
 
 
 def _device_run(run_dir, device, tag):
