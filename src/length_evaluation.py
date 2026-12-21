@@ -1,12 +1,13 @@
-"""Stream exact finite-group checkpoint evaluation over bounded lengths.
+"""Test a trained model on every possible input of each given length.
 
-    python -m gwp.evaluate --checkpoint run.pt --output eval.json --lengths 1 2 3
+    python src/length_evaluation.py --checkpoint run.pt --output eval.json --lengths 1 2 3
 
-Accepts schema-1 checkpoints (bartu-experiment) and schema-2 checkpoints (gwp.train).
+For a group of size |G| a length n has |G|^n inputs, all of which are run, so results are exact
+rather than sampled. Feasible only for short lengths (A5: n <= 3 or 4). The checkpoint is loaded
+with model_checkpoint.load_checkpoint_model.
 """
 
 import argparse
-import hashlib
 import itertools
 import json
 import os
@@ -15,32 +16,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from gwp.groups import get_group, prefix_products, run
-from gwp.train import build_model, resolve_device
+from groups import get_group, prefix_products, run
+from model_checkpoint import load_checkpoint_model, sha256
 
 
 def _batches(iterable, batch_size):
     iterator = iter(iterable)
     while batch := list(itertools.islice(iterator, batch_size)):
         yield np.asarray(batch, dtype=np.int64)
-
-
-def _sha256(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def load_checkpoint_model(checkpoint_path, device="cpu"):
-    """Return (model in eval mode, checkpoint dict) for a schema-1 or schema-2 checkpoint."""
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-    if checkpoint.get("schema_version") not in (1, 2) or "model_state" not in checkpoint:
-        raise ValueError("expected a complete schema-version-1 or -2 checkpoint")
-    model = build_model(checkpoint["config"])
-    model.load_state_dict(checkpoint["model_state"])
-    return model.to(resolve_device(device)).eval(), checkpoint
 
 
 def evaluate(checkpoint_path, lengths, batch_size, max_counterexamples=100, device="cpu"):
@@ -99,7 +82,7 @@ def evaluate(checkpoint_path, lengths, batch_size, max_counterexamples=100, devi
     return {
         "schema_version": 1,
         "checkpoint": str(checkpoint_path),
-        "checkpoint_sha256": _sha256(checkpoint_path),
+        "checkpoint_sha256": sha256(checkpoint_path),
         "checkpoint_step": checkpoint["next_step"],
         "curriculum_length": checkpoint["Tcur"],
         "group": config["group"],
