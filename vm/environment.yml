@@ -1,0 +1,24 @@
+# Conda environment for running gwp sweeps on a Linux CPU VM (x86_64 or aarch64).
+# Versions match the environment recorded in the q2q3-phase1-001 registration
+# (python 3.10.17, numpy 2.2.4, torch 2.6.0). torch is the CPU-only wheel, so no CUDA
+# libraries are downloaded.
+#   conda env create -f environment.yml
+name: gwp
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10.17
+  - numpy=2.2.4
+  - pyyaml=6.0.2
+  - pytest
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - torch==2.6.0+cpu
+# Each training process is single-threaded (gwp.train sets torch threads to 1). These keep
+# numpy, MKL and OpenMP from starting a thread pool per process as well, which would
+# oversubscribe the cores when ~88 runs share the machine.
+variables:
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"

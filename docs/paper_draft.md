@@ -640,7 +640,7 @@ S₃ models therefore use the solvable decomposition. The sign is tracked exactl
 - Question 3 (exact models with a proof) has not started.
 
 **Next steps.**
-- **A grid trained to convergence:** constant learning rate; 500,000-step cap with plateau stopping; groups Z₂, S₃, A₅, S₅; depths 1–6; training lengths 8–64; 10 seeds; plus width, head-count and positional-encoding controls. Its predictions are already registered: coverage predicts the frontier; both families occur; irreps follow the seed; acceptance under the irrep alignment; route selection; signature labels.
+- **A grid trained to convergence:** constant learning rate; 500,000-step cap with plateau stopping; groups S₃, A₅, S₅; depths 1–6; training lengths 8–64; 10 seeds; plus width, head-count and positional-encoding controls. Its predictions are already registered: coverage predicts the frontier; both families occur; irreps follow the seed; acceptance under the irrep alignment; route selection; signature labels.
 - **Compiling the two-triples program** into the same architecture by hand, and checking it exhaustively. The irrep-3 representation suggests a compact exact composition step.
 
 ---

@@ -12,7 +12,7 @@ The earlier code, archived runs and the preregistered `research/a2` work stay on
 |---|---|
 | `src/gwp/` | The package: `groups` (task), `model`, `train`, `evaluate`, `reference` (Hillis–Steele and other reference programs), `sweep` (grid launcher and registry), `benchmark` |
 | `tests/` | One test file per module |
-| `configs/` | Sweep files: `phase0_smoke.yaml` (20 tiny runs), `phase1.yaml` (the Phase 1 grid, 2,280 runs) |
+| `configs/` | Sweep files: `phase0_smoke.yaml` (20 tiny runs), `phase1.yaml` (the Phase 1 grid, 1,830 runs) |
 | `artifacts/` | Not in git: runs, sweeps, benchmarks, and `registry.jsonl` with the hash of every checkpoint and result |
 
 ## Setup
@@ -21,6 +21,10 @@ The earlier code, archived runs and the preregistered `research/a2` work stay on
 pip install -e ".[test]"      # or run everything with PYTHONPATH=src
 pytest                        # CUDA tests run only where CUDA is available
 ```
+
+## On a CPU VM
+
+[vm/README.md](vm/README.md) sets up a Linux CPU machine (conda environment with the pinned versions, tests, smoke sweep) and runs Phase 1 in tmux, starting the multi-day width runs first.
 
 ## On Colab (one A100)
 

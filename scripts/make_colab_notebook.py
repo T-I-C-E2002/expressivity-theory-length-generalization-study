@@ -171,13 +171,13 @@ print(f"\\nbest processes per GPU: {BEST_K}")
 md("""
 ### Choosing part of Phase 1
 
-One A100 will probably not finish all 2,280 runs in reasonable time; cell 7 prints the estimate for whatever you select. Suggested order. Copy a line into `FILTER` (a regular expression on run names):
+One A100 will probably not finish all 1,830 runs in reasonable time; cell 7 prints the estimate for whatever you select. Suggested order. Copy a line into `FILTER` (a regular expression on run names):
 
 ```
 A. Decision D1 preview (30 runs):          ^A5_L[23]_d64_m512_T(8|16|32)_rope_c0_s[0-4]$
 B. A5 and S3 main grid (480 runs):         ^(A5|S3)_L\\d_d64_m512_T\\d+_rope_c0_s\\d$
-C. Z2 and S5 main grid (480 runs):         ^(Z2|S5)_L\\d_d64_m512_T\\d+_rope_c0_s\\d$
-D. Curriculum control (960 runs):          _c1_
+C. S5 main grid (240 runs):                ^S5_L\\d_d64_m512_T\\d+_rope_c0_s\\d$
+D. Curriculum control (720 runs):          _c1_
 E. Width and positional controls (360):    ^A5_L[23]_(d128|d64_m(128|2048|4096))|_(learned|none)_
 ```
 

@@ -35,7 +35,7 @@ The paper's claims, in the order they must be established. Each has a falsifier,
 
 | ID | Claim | Falsifier |
 |---|---|---|
-| C0 (revised) | For A₅, **at convergence**, the in-distribution frontier c(L, w) is set by the architecture (depth L, width w: d, heads, d_mlp), not by the training length T: positions ≥ c stay near 1/60 even when trained on. c may exceed 2^L, because a layer can compose k ≥ 2 blocks; c(L, w) ≤ k(w)^L. S₃ and Z₂ show no such frontier. | Among runs that stop on the plateau rule, the median c for a fixed (L, w) differs by more than one position between two training lengths T > c; or A₅ at L ≤ 3 learns every trained position at T_train = 64. |
+| C0 (revised) | For A₅, **at convergence**, the in-distribution frontier c(L, w) is set by the architecture (depth L, width w: d, heads, d_mlp), not by the training length T: positions ≥ c stay near 1/60 even when trained on. c may exceed 2^L, because a layer can compose k ≥ 2 blocks; c(L, w) ≤ k(w)^L. S₃ shows no such frontier (Z₂ is no longer in Phase 1; its evidence is the legacy runs). | Among runs that stop on the plateau rule, the median c for a fixed (L, w) differs by more than one position between two training lengths T > c; or A₅ at L ≤ 3 learns every trained position at T_train = 64. |
 | C1 | Each competent A₅ checkpoint implements a short ordered block-composition program P (anchor-and-window, section 6.3), frozen before testing, that passes G10 **at its frontier positions** on aligned subspaces: held-out agreement ≥ 0.995, macro changed-case IIA ≥ 0.90, product-preserving specificity ≥ 0.95, true-minus-control gap ≥ 0.30. Interior positions get an a2 evidence class (section 6.2; proposed, pending agreement). | No program family passes G10 on two independent checkpoints (Q2-1). |
 | C2 | P's coverage (anchor prefix + window) predicts the measured breaking length across seeds, depths and widths. P also predicts **which** inputs fail past the frontier and **what wrong answer** the model gives. | Predicted coverage misses the measured frontier, or P's error predictions are no better than the alternatives. |
 | C3 | At least one failure predicted from a frozen P is registered in `experiment_log.jsonl` before the checkpoint is queried, then confirmed (G11). | The registered prediction fails. Report it either way. |
@@ -65,7 +65,7 @@ Positioning against Li et al.: their models have more depth than the input needs
 | 0.1 Device support | Done. CPU/MPS agreement tested locally; CPU/CUDA agreement is `test_cuda_run_matches_cpu_closely`, still to run. |
 | 0.2 Determinism | Done. CUDA resume equivalence is `test_cuda_resume_is_exact`, still to run. |
 | 0.3 Sweep launcher | Done. The 20-run smoke sweep completes and `--verify` reports the registry consistent. |
-| 0.4 Benchmark | Done as code; the A100 measurement is still to run. It prices `configs/phase1.yaml` (2,280 runs). |
+| 0.4 Benchmark | Done as code; the A100 measurement is still to run. It prices `configs/phase1.yaml` (1,830 runs since Z₂ was dropped). |
 | 0.5 Stopping rule | Done. `--eval-every 1000 --patience 20000 --min-delta 0.001` on a fixed in-distribution set. |
 | 0.6 Colab notebook | Done. `notebooks/colab_a100.ipynb` runs 0.1–0.4 on one A100 and Phase 1 in stages (`--filter`), with all artifacts on Google Drive. |
 
@@ -83,7 +83,11 @@ Open choice for Phase 1: with the cosine schedule, a run that stops on the plate
 
 Purpose: settle the revised C0 on converged runs and produce every checkpoint Phase 2 analyzes.
 
-**Main grid.** Groups Z₂, S₃, A₅, S₅. Depth L = 1–6. Fixed training length T_train ∈ {8, 16, 32, 64}, **no curriculum**. RoPE, d = 64, 4 heads, d_mlp = 512. 10 seeds. That is 4 × 6 × 4 × 10 = 960 runs. S₅ is added because it contains both a parity shortcut and A₅, which makes it the bridge to Li et al.
+**Main grid.** Groups S₃, A₅, S₅. Depth L = 1–6. Fixed training length T_train ∈ {8, 16, 32, 64}, **no curriculum**. RoPE, d = 64, 4 heads, d_mlp = 512. 10 seeds. That is 3 × 6 × 4 × 10 = 720 runs. S₅ is added because it contains both a parity shortcut and A₅, which makes it the bridge to Li et al.
+
+**Z₂ dropped (2026-12-21, before launch).** Z₂ was removed from the main and curriculum grids, which takes Phase 1 from 2,310 to 1,830 runs. S₃ remains the solvable contrast to A₅. Z₂ results in the paper come from the legacy runs only. Logged as an amendment to q2q3-phase1-001.
+
+**Compute.** Phase 1 runs on an 88-vCPU Google Cloud VM, CPU only, with the scripts in `vm/` (environment, setup, a tmux launcher that starts the multi-day width runs first). A rough estimate from the CPU validation timings is 19–30 days if every run hits the 500k cap and 4–6 days at 100k steps per run; the benchmark on the VM replaces it before launch.
 
 **Convergence.** The revised C0 is about converged runs, so Phase 1 must actually converge them:
 - Constant learning rate after warm-up (section 4) and a budget of 500k steps instead of 200k. The plateau rule (patience 20k, min-delta 0.001) decides when to stop.
@@ -103,7 +107,7 @@ Purpose: settle the revised C0 on converged runs and produce every checkpoint Ph
 - A₅ (revised C0): among runs that stop on the plateau rule, the median c_hat(L, w) is the same, within one position, for every T_train > c_hat, and positions in [c_hat, T_train) stay near 1/60 in-distribution. At the default width, c_hat(L) ≥ 2^L, and it may exceed 2^L for some seeds.
 - A₅ arity: c_hat grows with d_mlp and/or H at fixed L. For each run, record the smallest k with c_hat ≤ k^L.
 - Seed spread: report the full distribution of c_hat per cell, not only the median. The validation runs gave 3 to 6 within a single cell.
-- S₃: c_hat(L) exceeds 2^L at small L (legacy: 4 at L1, 8 at L2). Z₂: c_hat = T_train for all L.
+- S₃: c_hat(L) exceeds 2^L at small L (legacy: 4 at L1, 8 at L2).
 - S₅: parity is learned at every trained position; the state frontier resembles A₅'s.
 
 **Decision point D1 (end of week 3).** Decided on converged runs only. The validation run already took out the original C0 ("c near 2^L"), which was the old D1's pivot condition.
@@ -341,7 +345,7 @@ Routes, in order of risk:
 5. ~~Section 2.0 on the validation checkpoint; interval-program executor and route grammar with tests.~~ Done (section 6.7).
 5a. Phase 2a, steps 1–8 of section 6.5: agree the Q2 exit criteria with Bartu, move the a2 IIA tooling and checkpoint, then K1 (Bartu), K2 and K3 (Begüm), signatures, errors, G11.
 6. Update `configs/phase1.yaml` (constant schedule, 500k steps, head runs). Register the Phase 1 predictions in `experiment_log.jsonl`.
-7. Launch stage A, check convergence, then the full Phase 1 grid.
+7. On the VM (`vm/README.md`): run the CPU benchmark, launch stage A, check convergence, then the full Phase 1 grid.
 
 ## 11. Code organization
 
