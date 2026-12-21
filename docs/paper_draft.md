@@ -1,6 +1,6 @@
 # Shallow transformers on group word problems: where they fail, which programs they learn, and how to check it
 
-*Early draft, 2026-12-21. Begüm Cicekdag and Bartu Koksal. Every number is from a checkpoint and script in this repository. Results are labelled **registered** (prediction and decision rule written before the test ran), **post hoc** (a hypothesis formed after looking at data and then tested on fresh data), or **descriptive** (measured, no prediction).*
+*Early draft, 2026-12-21; S₃ sections revised 2026-12-22. Begüm Cicekdag and Bartu Koksal. Every number is from a checkpoint and script in this repository. Results are labelled **registered** (prediction and decision rule written before the test ran), **post hoc** (a hypothesis formed after looking at data and then tested on fresh data), or **descriptive** (measured, no prediction).*
 
 ---
 
@@ -32,6 +32,11 @@ We ask three questions. Where does accuracy break as the sequence grows? Which a
 
 **Findings for S₃ and Z₂.**
 - S₃ models compute the parity (sign) quotient exactly at every trained position and make errors only in the order-3 rotation part.
+- In all three two-layer S₃ models, the sign and the rotation run through separate components. One uniform layer-1 head counts reflections, and ablating it puts the sign at chance. One broad layer-2 head aggregates the rotation, and ablating it puts the rotation at chance while the sign survives.
+- The model with the longest frontier implements a constant-depth solvable shortcut, *parity then signed count*. Layer 1 signs each token's rotation by the parity of the reflections before it, and layer 2 adds the signed rotations mod 3.
+  - Its signed contribution is localized on fresh data by a learned subspace: interchange accuracy 0.81–0.93, against ≤ 0.07 for random subspaces and 0.29–0.37 for the same search trained toward a wrong reference reflection.
+  - It falls short of our strong criterion on specificity at one site and on the three-site joint patch (0.65–0.69).
+- The other two models store the exact reflection count instead of its parity. They spread each token's rotation over the next five positions, and no single-position variable carries it; their rotation variable is not yet identified.
 - Z₂ models count.
 - Neither family extrapolates past the trained length.
 
@@ -234,6 +239,14 @@ All alignments, patching code and decision rules then ran unchanged.
 | IIA | 0.16 | 0.41 | 0.75 | 1.00 |
 
 Yet a rank-16 projection already decodes the value perfectly. *Decodable* and *causally sufficient* are different properties, so the rank has to be chosen by intervention. We do that on a separate alignment split, never on the evaluation batches.
+
+**Calibration for S₃ counting programs.** Counting programs are not interval programs: a patched contribution moves every later output, not one route. They are tested with a separate script whose high-level model is the S₃ program of section 12.
+- We compiled that program with Tracr; the compiled model is exact on all 46,656 length-6 inputs. This needed one change to Tracr: its value-set inference only admits means of the form 1/n, and we replaced it during compilation so that every mean k/n is representable.
+- Under ridge and class-mean alignments with causal rank, the true sites are accepted (IIA 1.000).
+- The same sites under a wrong reference reflection fall to IIA 0.20–0.26. A site before the variable is written falls to 0.28–0.32, and a parity site that also feeds the contribution to 0.24–0.35.
+- The decoding rank rule again fails: it picks rank 1 for a three-valued variable.
+
+**Learned (DAS) subspaces.** Gradient search for an orthonormal subspace cannot be calibrated on the compiled counting model, because its discretising MLPs pass no gradient: soft compiles at two sharpness settings also failed. On the compiled Hillis–Steele S₃ model, which has lookup MLPs only, DAS accepts the true route (rank 4, IIA 1.000, 0.93–0.95 of the projector inside the `pair` dimensions) and rejects the wrong route (IIA ≤ 0.09). On learned S₃ models we report DAS together with DAS trained toward a wrong program of the same form; that has the same capacity, so it measures how much DAS can fit regardless of the model.
 
 ### 3.6 Prospective predictions
 
@@ -592,16 +605,56 @@ Programs with different internal organization, and in two-layer models different
 
 ## 12. S₃ and Z₂
 
-### 12.1 S₃ computes its parity quotient exactly (descriptive)
+### 12.1 The sign/rotation split (descriptive)
 
-S₃ has the normal subgroup A₃ ≅ Z₃ with quotient Z₂, the sign. In the three S₃/L2/T16 models (frontiers 12, 16, 12):
+S₃ ≅ Z₃ ⋊ Z₂: the rotations form A₃ ≅ Z₃, and the quotient is the sign. Writing each element as rᵃ s_kᵇ, with r the 3-cycle and s_k one of the three reflections (k = 0, 1, 2), the prefix product is
 
-- **The parity of the prefix is linearly decodable at every position 0–15 from the final layer (1.00 in all seeds).** In one seed it is also decodable from layer 1 up to t = 8.
-- **Inside the training length, every error keeps the correct parity** (0.999–1.000 at t = 11–15), while accuracy falls to 0.81–0.85. The errors are confined to the rotation (Z₃) component.
-- **Past the training length, parity fails too:** errors keep the parity only 0.36–0.52 of the time at t = 17–23 (chance is 0.40).
-- Read maps are diffuse. The layer-1 output at any position changes 0.2–0.7 of all later outputs, with no interval structure.
+  x₀⋯xₜ = r^{Rₜ} s_k^{Pₜ},  Pₜ = Σ bᵢ mod 2,  Rₜ = Σ cᵢ mod 3,  cᵢ = (−1)^{P₍ᵢ₋₁₎} aᵢ.
 
-S₃ models therefore use the solvable decomposition. The sign is tracked exactly across the sequence; the order-3 part is composed with degrading accuracy. The sign tracking, like Z₂'s counting, does not extend to untrained positions. No interval program describes them, which fits the expectation that solvable groups admit shortcuts (Liu et al., 2023).
+This is the constant-depth shortcut that solvability allows (Liu et al., 2023), which we call *parity then signed count* (PSC). Layer 1 finds the parity before i and signs the token's rotation; layer 2 adds the cᵢ mod 3 and the bᵢ mod 2. Both sums are independent of order, so the length limit is counting precision, not 2^L. The rotation coordinate, and so cᵢ, depends on the reference reflection k.
+
+In the three S₃/L2/T16 models (frontiers 12, 16, 12):
+- **The sign is exact.** It is linearly decodable at every position 0–15 from the final layer (1.00). Inside the training length every error keeps it (0.995–1.000 up to t = 16), while accuracy falls to 0.81–0.85; the errors are confined to the rotation. Past the training length the sign fails too: errors keep it only 0.36–0.52 of the time at t = 17–23 (chance 0.40).
+- **No interval program fits.** No contiguous product longer than one token is linearly decodable after layer 1 in any model (≤ 0.75).
+- **The same components in every model.** Mean-ablating one uniform layer-1 head puts the sign at chance (0.49–0.51); the model counts reflections, as Z₂ models count ones. Ablating one broad layer-2 head leaves the sign at 0.996–1.000 and puts the rotation at chance by t = 9.
+- **Accuracy decays gradually past the frontier**, with no cutoff at a coverage number, as an approximate count would.
+
+### 12.2 One model runs parity then signed count (registered)
+
+In the model with frontier 16 (seed 1):
+- The contribution c is linearly decodable after layer 1 at every position, at 0.99–1.00 under reference k = 2 and 0.81–0.98 under k = 0, 1.
+- Position t's layer-1 output depends on earlier tokens only through their sign. Replacing an earlier token by another with the same sign moves it by 0.05, against 0.32 for any other token. This is what computing cₜ needs.
+- Patching only position i's layer-1 output transfers a change of token i's rotation to the output 0.99 of the time.
+
+Registered tests, at c@5, c@7 and c@10 after layer 1, scored at t = 12 and 15 (two causal batches of 4,000):
+
+| Alignment | IIA (k = 2) | Random max | Same alignment, wrong k | Specificity | Joint patch of 3 sites | Decision |
+|---|---|---|---|---|---|---|
+| Ridge (decoder side), causal rank | 0.000–0.001 | ≤ 0.03 | 0.000–0.001 | 1.00 | 0.00 | behavioral hypothesis |
+| Class means (encoder side) | 0.61–0.79 | ≤ 0.011 | 0.18–0.31 | 0.85–0.92 | 0.48–0.51 | behavioral hypothesis |
+| DAS, causal rank 6–8 | 0.81–0.93 | ≤ 0.07 | 0.29–0.37 (DAS trained under k = 0, 1) | 0.92–0.99 | 0.65–0.69 | behavioral hypothesis |
+
+Readings:
+- **The contribution is localized, and its coordinate is identified.** Under every alignment that carries it, the wrong references reach about a third of the true one. Under DAS, c@10 meets every per-variable criterion (IIA 0.92–0.93, specificity 0.98).
+- **Decodable is not causal, again.** The ridge directions decode c (selection accuracy 1.0) and carry no effect at all. The rank-2 class-mean span holds c only partly (decodable 0.92–0.94, against 1.00 for the full vector). Its specificity failures change the rotation, not the sign (0.4–3% sign flips), and the span does not hold the previous position's contribution or the running rotation.
+- **Not yet G10.** The strong criterion fails on c@5's specificity (0.92) and on the joint patch.
+- **Shuffles (registered; failed as stated).** Permuting tokens among positions with equal (sign, parity before) keeps every count, and moves the output distribution less than a matched control: total variation 0.0022 vs 0.0049 at length 16, and 0.037 vs 0.060 at 17. The registered threshold of half the control holds at 16 and fails at 17. Permuting the contributions under k = 2 is the least disruptive of the three references, but only slightly (0.042 vs 0.045 at length 17). The order of tokens still matters to the model past its frontier.
+
+### 12.3 Two models spread each token over several positions (descriptive; open)
+
+In the models with frontier 12 (seeds 0 and 2):
+- **Layer 1 stores the exact reflection count**, linearly decodable at ≥ 0.996 at every position. Its parity and every cᵏ are decodable only nonlinearly (MLP probe 0.95–0.99, linear ≤ 0.6). They are not linear after LayerNorm or in any layer-2 head's values either.
+- **No layer-2 head selects keys by parity.** Attention mass grouped by the key's parity, or by its agreement with the query's parity, has ratios of 0.92–1.10.
+- **Each token's rotation is spread over the following positions.** Position t's layer-1 output depends on the full identity of the last three tokens (0.75, 0.48, 0.33 at offsets 1–3, with or without matching sign). Patching position i alone transfers a change of token i's rotation 0.20–0.24 of the time; patching positions i..i+3 transfers 0.61–0.67.
+- **Rejected candidates:**
+  - a signed contribution at one position;
+  - a count-token program (registered; patching the count subspace gives IIA ≤ 0.14);
+  - signed sums over windows of 2–5 tokens (not decodable);
+  - the contribution aligned jointly over four positions, by class means or by DAS (exploratory, IIA 0.09–0.27).
+
+The rotation reaches the output only through the broad layer-2 head, whose output averages per-position value vectors. Either those values sum to the rotation through a quantity that is not cᵢ (for example a telescoped contribution, cᵢ plus local terms that cancel in the sum), or the head carries it through its attention pattern. Neither is tested yet.
+
+**Interpretation.** Every S₃ model splits sign from rotation, as solvability allows. The cleanest model implements the textbook shortcut with a localized, causally identified contribution. The others reach a lower frontier with an exact count and a distributed rotation code. None of these runs converged (they stopped at the 100,000-step budget; section 4.3), and the training runs kept no intermediate checkpoints. So we cannot yet say whether the second mechanism is a stage on the way to the first.
 
 ### 12.2 Z₂ counts (earlier runs; descriptive)
 
@@ -684,19 +737,24 @@ S₃ models therefore use the solvable decomposition. The sign is tracked exactl
 | Coverage within one position on every new seed past 2^L | Failed on the three-pairs model (three-part route) |
 | Second two-triples model accepted under both alignments | Accepted under causal rank only (irrep IIA 0.89) |
 | Past the frontier, the model blends its two routes' irrep representations | Rejected (agreement 0.16; logit correlation 0.08) |
+| S₃ seed 1: the ridge-aligned contribution carries the counting program (G10) | Rejected: IIA 0.000–0.001, although the ridge directions decode it |
+| S₃ seed 1: class-order shuffles move the output by ≤ half a matched control, at lengths 16 and 17 | Held at 16, failed at 17 (0.61 of control) |
+| S₃ seed 1: the k = 2 shuffle moves the output by ≤ half the other references' shuffles | Failed at both lengths (0.94–0.76 of them) |
+| DAS calibration on compiled A₅ Hillis–Steele (rank grid 1–8) | Rejected the true variable: the 60-valued pair needs rank up to 59 (ridge needed 60) |
 
 ## Appendix B. Reproducibility
 
-- **Package:** `src/gwp`. It contains groups, model, training, evaluation, the program reference, and the analysis tools (probes, attention, dependency, patching, subspace alignments, irrep projectors). The Tracr calibration wrapper is in `src/gwp/calibration`.
+- **Package:** `src/gwp`. It contains groups, model, training, evaluation, the program reference, and the analysis tools (probes, attention, dependency, patching, subspace alignments, irrep projectors). The Tracr calibration wrapper, including the compiled S₃ counting program, is in `src/gwp/calibration`. The S₃ program reference is `src/gwp/s3.py`; DAS is `src/gwp/analysis/das.py`.
 - **Scripts** in `scripts/`:
   - discovery (probes, read maps, attention);
   - the frontier causal tests, one per alignment;
   - the two prospective tests (one-hot inputs and route selection);
   - signatures;
   - the component map;
-  - the Tracr calibration;
+  - the Tracr calibrations (interval programs; S₃ counting programs; DAS);
+  - S₃: discovery (`s3_discover.py`), the counting-program causal test (`s3_g10.py`: ridge, class-mean and DAS alignments), shuffle tests (`s3_behavior.py`), and the exploratory diagnostics cited in the log (`scripts/s3_exploratory/`);
   - an exact reproduction of the earlier residual-state experiment.
-- **Tests:** 67 pass (2 CUDA tests skipped on CPU).
+- **Tests:** 91 pass (2 CUDA tests skipped on CPU).
 - **Training configurations:** `configs/validation_cpu.yaml` and `configs/l2t8_seeds.yaml`. Every checkpoint is hashed in `artifacts/registry.jsonl`.
 - **Log:** every registration and outcome, with seeds and file hashes, is in `docs/a2/experiment_log.jsonl`.
 - **Environment:** analyses run on CPU (Apple M3) with Python 3.10, PyTorch 2.6 and NumPy 2.2. Tracr runs in a separate environment (Tracr pinned at 9ce2b8c, JAX 0.10.2).

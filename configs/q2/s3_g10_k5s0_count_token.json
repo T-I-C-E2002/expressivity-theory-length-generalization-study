@@ -1,0 +1,49 @@
+{
+ "experiment_id": "q2q3-s3-g10-k5s0-count-token-001",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/S3_L2_d64_m512_T16_rope_c0_s0.pt",
+ "alignment": "class_means",
+ "k": 0,
+ "parity_at_t": true,
+ "length": 16,
+ "ts": [
+  11
+ ],
+ "variables": [
+  {
+   "name": "N@5",
+   "hook": "resid_post0",
+   "pos": 5,
+   "kind": "N"
+  },
+  {
+   "name": "N@7",
+   "hook": "resid_post0",
+   "pos": 7,
+   "kind": "N"
+  }
+ ],
+ "double": [
+  "N@5",
+  "N@7"
+ ],
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 4000,
+ "seeds": {
+  "fit": 66000,
+  "select": 66050,
+  "random": 66060,
+  "batches": [
+   [
+    66010,
+    66011,
+    66012
+   ],
+   [
+    66020,
+    66021,
+    66022
+   ]
+  ]
+ }
+}

@@ -8,7 +8,7 @@ Written 2026-12-20; revised 2026-12-21 after the CPU validation run (section 1).
 |---|---|---|
 | Q1: where does it break? | Original C0 not supported; restated (section 2) | Legacy runs in `expressivity-theory/runs/` (no checkpoints). Every A₅ run has `break99` ≤ `Tcur_final` − 1, so the frontier is confounded with how far the curriculum got. The fixed-length CPU validation (`q2q3-validation-cpu-001`, below) removes that confound but did not train to convergence. |
 | Q2: which algorithm? | One program family seen across checkpoints (H-BLOCK); none at G10 yet | **Bartu (`research/a2`):** Tracr-calibrated IIA pipeline (G3/G4), reproducible training (G6/G7), checkpoint K1 (G8). G9: position 2 does not read position 1 (0/3,540), consistent with Hillis–Steele. Legacy L3/L4 analyses show anchor programs. **Begüm (`q2-q3`):** anchor [0,2] + window [3,5] at K2's frontier (whole-vector IIA 0.97 / 0.996, replicated). No program has passed G10 or G11. Route to conclusion: section 6. |
-| Q3: make it exact | Not started | Tracr environment exists and is pinned. |
+| Q3: make it exact | Started 2026-12-21: [Q3_PLAN.md](Q3_PLAN.md) | Step 1 (exhaustive check of K2 at lengths 4 and 5, `q3-k2-exhaustive-001`) approved by Bartu and running. Tracr environment exists and is pinned. |
 
 **Combined evidence from both branches:** [docs/evidence_synthesis.md](docs/evidence_synthesis.md). Every A₅ checkpoint whose frontier mechanism has been identified (two legacy L3/L4 models, one L2 Hillis–Steele model, and the L2 T8 checkpoint) fits an anchor-and-window program, Bartu's H-BLOCK. Its coverage (anchor prefix + window) equals the measured frontier in all four.
 
@@ -181,7 +181,7 @@ Bartu's registered hypotheses (`theory_and_predictions.md`) remain the hypothesi
 | H-SCAN | Ordered Hillis–Steele | Consistent with the a2 checkpoint (G9) and the legacy L2 model; rejected for the legacy L3/L4 models and L2 T8 s0 |
 | H-BLOCK | Irregular block-prefix: anchors and unequal blocks | Fits every checkpoint where the frontier mechanism is identified (synthesis section 4) |
 | H-A5 | Ordered, bounded-coverage composition | Umbrella for H-SCAN and H-BLOCK |
-| H-Z2, H-S3, H-POS | Counting, solvable-group shortcut, positional shortcut | H-Z2 supported by legacy analyses; H-S3 and H-POS untested |
+| H-Z2, H-S3, H-POS | Counting, solvable-group shortcut, positional shortcut | H-Z2 supported by legacy analyses. H-S3: the sign/rotation split holds on all three K5 seeds; the PSC program is a behavioral hypothesis on s1 (section 6.8). H-POS untested |
 
 The grammar used to write candidates is **anchor-and-window**, the formal version of H-BLOCK. It is built on `reference.py` (`window_holdings`, `binary_prefix_routes`, `check_route`, `kary_scan`):
 - At the last layer, the output at t is P(j) · W(j+1..t).
@@ -201,7 +201,7 @@ Extra variables, each added as a new candidate ID only when discovery data requi
 | K2 | `A5_L2_T8_s0` (fixed length, 100k steps) | Begüm | 6 | **G10 strong at t = 5** (ridge rank 32; irrep 3 rank 9). **G11 met** (route selection). Interior positions are redundant | Fit aligned subspaces for A(2) and A(5) on a discovery split → G10 at t = 5 with product-preserving specificity → G11 (6.6) |
 | K3 | `A5_L3_T8_s0`, `s2` (c_in 8) and `A5_L3_T16_s0..s2` (c_in 5–6) | Begüm | 5–8 | s2: pure Hillis–Steele. s0: anchor [0,3] + window [4,7]. T16 s0/s1: the legacy anchor [0,3] + [4,6]. G10: routes behaviorally confirmed for T8 s0/s2 (IIA 1.00); anchors localize but windows do not | Discovery (probes, attention, dependency) → register the anchor program → G10 at frontier positions. This re-tests the legacy L3 finding on saved checkpoints |
 | K4 | `A5_L2_T16_s0..s2`, `A5_L2_T8_s1`, `s2` | Begüm | 3–4 | T16 s1: Hillis–Steele route behaviorally confirmed (IIA 0.97 / 0.92), not localized. T16 s0: three pairs at t = 5 (partly learned). T8 s2, T16 s2: redundant reads | Second checkpoint for the Hillis–Steele family next to K1; second program family for C4 |
-| K5 | `S3_L2_T16_s0..s2` (c_in 12–16) | Either | 12–16 | Not analysed | H-S3 discovery: parity quotient and solvable decomposition. Optional for the A₅ paper |
+| K5 | `S3_L2_T16_s0..s2` (c_in 12–16) | Begüm | 12, 16, 12 | Section 6.8. Every seed splits sign from rotation (one layer-1 counting head carries the sign, one broad layer-2 head the rotation). s1: PSC with reference k = 2, localized behavioral hypothesis (class-mean IIA 0.61–0.79, random ≤ 0.01; specificity and double patch below G10). s0, s2: exact reflection count in layer 1, rotation variable not identified | Section 6.8 steps |
 | P1 | Phase 1 checkpoints | Both | — | — | Confirmation set: programs frozen on K1–K4 are tested on fresh seeds, depths and widths without revision |
 
 Pairs for Q2-1:
@@ -294,7 +294,88 @@ Next steps:
 
 **Q2 exit.** Section 6.1 conditions Q2-1 to Q2-5 decided, with a figure for each. If Q2-1 holds for only one family, report it as such. Q2-2 (coverage equals frontier across checkpoints) and Q2-5 can still carry the Q2 part of the paper.
 
+### 6.8 S₃ programs (K5)
+
+Started 2026-12-21. Everything below runs on CPU from the three saved K5 checkpoints; no training. Log entries `q2q3-s3-*` in `docs/a2/experiment_log.jsonl`.
+
+**Candidate program: parity, then signed count (PSC).** S₃ = Z₃ ⋊ Z₂. Write each token as rᵃs_kᵇ (r the 3-cycle, s_k one of the three reflections, k = 0, 1, 2). Then
+
+  x₀⋯xₜ = r^{Rₜ} s_k^{Pₜ},  Pₜ = Σ bᵢ mod 2,  Rₜ = Σ cᵢ mod 3,  cᵢ = (−1)^{P₍ᵢ₋₁₎} aᵢ.
+
+Layer 1 finds the parity before i and signs the token's rotation (cᵢ). Layer 2 counts cᵢ mod 3 and bᵢ mod 2. Both sums are order-free, so the length limit is counting precision, not 2^L. The rotation coordinate, and so cᵢ, depends on k. The interventions tell the three apart.
+
+**Tooling (all on `q2-q3`):**
+- `src/gwp/s3.py`: coordinates for each k, PSC variables, the high-level program's expected output after patching any variable (c, (c, b), b, parity before i, the sign read out at t, the rotation at t), value-preserving sources, and two answer-preserving shuffles. The class shuffle keeps every count for every k; the k-shuffle keeps the counts only for reference k. Tests: `tests/test_s3.py`, 17 tests, including exhaustive agreement at length 4.
+- `scripts/s3_discover.py`: exploratory probes (linear and MLP), attention structure and offsets, interval probes, sign-only token dependency, parity-gated attention, single-head ablations, per-head probes.
+- `scripts/s3_g10.py`: G10 for counting programs. It uses the alignment and controls of `g10_causal_rank.py` and the decision rule of `g10_frontier.py`, with gwp.s3 as the high-level model. Alignment is `ridge` (decoder side) or `class_means` (encoder side), with the rank chosen causally.
+- `scripts/s3_behavior.py`: shuffle tests at the final position against a matched control.
+- `gwp.calibration.tracr_torch.compile_psc`: PSC compiled with Tracr (9 layers; exact on all 46,656 length-6 inputs). It patches Tracr's value-set inference, which otherwise allows only 1/n means.
+
+**Results so far:**
+- **Calibration** (`q2q3-s3-tracr-calibration-001`, ridge): all five expectations hold. The true sites are strong (IIA 1.000). The wrong reference (k = 1, 2), the wrong site and a parity site with extra readers all drop to IIA 0.20–0.35. The decoding-based rank rule picks rank 1 for c and fails, so the causal rank rule is required.
+- **Discovery** (`q2q3-s3-discovery-001` and `-002`, exploratory):
+  - All seeds keep the sign in 0.995–1.000 of errors through t = 16. Accuracy decays gradually past the frontier, with no coverage cutoff. No suffix window longer than one token is linearly decodable after layer 1, so no interval program applies.
+  - Head ablations show one wiring in every seed. One uniform layer-1 head counts reflections; ablating it puts the sign at chance. One broad layer-2 head carries the rotation; ablating it leaves the sign intact and puts the rotation at chance.
+  - **s1 (frontier 16):** c with k = 2 is linearly decodable after layer 1 at every position (0.99–1.00); k = 0 and k = 1 reach only 0.81–0.98. The sign becomes decodable after layer-2 attention.
+  - **s0, s2 (frontier 12):** layer 1 holds the exact reflection count (linear probe ≥ 0.996). Parity and cᵏ are decodable only by an MLP probe (0.95–0.99), including after LayerNorm and in the layer-2 values. Layer-2 attention is not gated by key parity. The rotation needs the local layer-1 heads (offsets 1–2) as well as the broad layer-2 head. Which per-position variable the broad head averages is open.
+- **s1 G10, ridge** (`q2q3-s3-k5s1-psc-001`): **failed.**
+  - Ridge-aligned patches of c and of the readout sign have no effect (IIA ≤ 0.001). Whole-vector patches at the same sites move outputs as PSC predicts in 0.65–0.95 of changed cases.
+  - Shuffles: the class shuffle disturbs the output less than the matched control (TV 0.0022 vs 0.0049 at length 16; 0.037 vs 0.060 at 17), and the k = 2 shuffle is the least disruptive of the three. Both effects are smaller than registered. Verdict: behavioral hypothesis.
+- **s1 G10, class means** (`q2q3-s3-class-mean-alignment-002`): every registered prediction held.
+  - Calibration: the true sites are strong; all four wrong cases drop to IIA 0.20–0.32.
+  - **c with k = 2 is localized.** A rank-2 subspace at positions 5, 7 and 10 gives IIA 0.61–0.79 on outputs 2–10 positions later. Random rank-2 subspaces reach ≤ 0.011.
+  - **The reference is identified.** k = 0 and k = 1 give 0.18–0.31, at most 1/2.4 of k = 2.
+  - **Not strong.** IIA < 0.90, specificity 0.85–0.92 (< 0.95), and the three-site double patch is 0.48–0.51. Whole-vector patches at the same sites reach 0.71–0.93.
+  - Verdict: a localized behavioral hypothesis. This is the strongest S₃ extraction so far.
+
+**Diagnosis (2026-12-21, `q2q3-s3-discovery-003`).**
+- The s1 gap is alignment quality. The rank-2 class-mean span holds c only partly (0.92–0.94, against 1.00 for the full vector). Specificity failures are rotation changes, not sign flips, and neither the previous position's c nor the running rotation is in the span.
+- In s0 and s2 the per-position c is absent. Their programs are therefore tested in the variables they do store linearly: the reflection count Nᵢ and the token.
+
+**Being run now (registered before running):**
+- **(a) DAS alignment for s1.** Alignment `das`: an orthonormal basis trained by gradient descent so that the projected interchange gives the program's output, at causally chosen ranks 1–8. Calibrated on the Tracr PSC model first. Controls: random projectors, plus DAS trained for the wrong reference reflection (k = 0, 1), which has the same capacity as the true DAS but the wrong labels.
+- **(b) Count-token test for s0 and s2.** Variable kind `N`: patching Nᵢ at position i re-signs that position's rotation with the parity of the source count, (−1)^{N^src_i − b_i} aᵢ. If i = t, it also sets the output's sign (variant `parity_at_t`). Prediction: outputs at t > i change only when aᵢ ≠ 0 and the parity of the count changes. Alignment: class means, then DAS.
+
+**DAS and count-token (`q2q3-s3-das-and-count-003`).** All four predictions held.
+- **s1, DAS (k = 2):** macro IIA 0.87–0.88, random ≤ 0.07. DAS of the same capacity under the wrong k reaches only 0.30–0.34.
+  - c@10 meets every per-variable criterion (IIA 0.92–0.93, specificity 0.98).
+  - c@5 misses on specificity (0.92), and the three-site double patch is 0.65–0.69, so G10 is not met.
+  - DAS calibration (`q2q3-tracr-das-calibration-001`): on the Tracr Hillis–Steele S₃ model the true route is strong and the wrong route is rejected. A₅ failed because the registered rank grid stopped at 8, while the 60-valued pair needs up to 59. So DAS is calibrated for S₃ interval variables, but still not on the compiled counting program.
+- **s0, s2, count-token program:** rejected (IIA ≤ 0.14).
+
+**Redundancy finding (`q2q3-s3-discovery-005`).**
+- Seed 1 keeps each token's rotation at its own position: patching position i alone transfers it 0.99 of the time.
+- Seeds 0 and 2 spread it over positions i..i+5 after layer 1: 0.20–0.24 for one position, 0.61–0.67 for four.
+- This explains why every single-position test failed on them.
+
+**Being run now (2026-12-22):**
+- **(c) Multi-position variable for s0 and s2.** A variable may list several sites (`sites`: positions i..i+3), with one subspace per site, all patched together from the same source. Alignments: class means and DAS, with the per-site rank chosen causally. Two variables compete:
+  - `c`: the signed contribution is replaced;
+  - `a`: the token's rotation is replaced and re-signed with the base's parity, which fits a model that copies raw tokens forward and signs them later.
+  - Controls: random subspaces at the same sites and ranks, and wrong-reference DAS.
+- **(d) DAS calibration on the Tracr Hillis–Steele S₃ model.** It has lookup MLPs only. Expectations: the true route is strong and the wrong route is not, as for ridge in `q2q3-tracr-calibration-001`.
+
+**Next steps, in order:**
+1. **s1, close the gap to G10:**
+   - Break the specificity failures down by which prefix feature the value-preserving source changed (reflection count, parity, earlier tokens), to name what else the c subspace carries.
+   - Add that feature as a variable and re-test the double patch.
+   - Add the sign readout (the parity counted in layer 2, at `resid_mid1`); the ridge version was null.
+   - Each step is registered on fresh seeds.
+2. **s0, s2 discovery** of the variable the broad layer-2 head averages:
+   - an MLP-1 neuron map conditioned on (token, reflection count);
+   - head-output patching with sources that change only aᵢ or only the count;
+   - DAS (a learned rotation, trained for IIA on a discovery split, with matched random-subspace and shuffled-label controls) for c and for (count, token). It is registered only if the plain alignments fail.
+3. **Second S₃ checkpoint for the PSC family.** s1 is the only K5 model with a linear c. Phase 1 trains S₃ at L = 1–6 with 10 seeds. Freeze the PSC program and tools before Phase 1, then test unchanged on fresh S₃ checkpoints.
+4. **Phase 1 predictions to register** (before launch):
+   - the S₃ frontier is flat in depth for L ≥ 2;
+   - L = 1 stays near its legacy frontier of 4, since one layer cannot both sign and count;
+   - every S₃ model with frontier ≥ 8 has a uniform layer-1 counting head whose ablation puts the sign at chance.
+   - A width and head-count test for S₃ needs S₃ rows added to the Phase 1 width/heads grid (currently A₅ only). That is a grid change, so Bartu must agree to it first.
+5. Q3 hook: PSC compiles exactly (Tracr, above). For S₃, exactness at all lengths is limited only by counting precision, which makes it the natural group for Q3's "exact at constant depth" claim.
+
 ## 7. Phase 3: start Q3 (weeks 7–14, overlapping Phase 2)
+
+**Superseded by [Q3_PLAN.md](Q3_PLAN.md)** (2026-12-21) once agreed: Q3 starts on K2 now, without waiting for Phase 1. The routes below remain as background.
 
 What exactness can mean. A₅'s word problem is NC¹-complete (Barrington 1989), and log-precision fixed-depth transformers lie in TC⁰ (Merrill & Sabharwal 2023). So unless TC⁰ = NC¹, no fixed-depth model is exact on A₅ for **all** lengths. The A₅ target is therefore "exact on every input up to length N, at depth ⌈log₂ N⌉". For S₃ and Z₂, exactness at constant depth for all lengths is possible in principle, limited by attention precision at long lengths.
 

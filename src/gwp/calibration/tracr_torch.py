@@ -8,6 +8,12 @@ a2calibration.tracr_calibration.forward_from_embeddings) and exposes gwp hook na
 Program (Hillis-Steele, L = 2, binary): layer 1 builds pair(t) = x_{t-1} * x_t; layer 2 builds
 out(t) = pair(t-2) * pair(t). At t = 3 the output is the full prefix, with pair(1) = [0,1] and
 pair(3) = [2,3] in the layer-1 output, in compiler-labelled dimensions (ground truth).
+A second program, compile_psc, is the S3 parity-then-signed-count program of gwp.s3: the
+parity of the prefix is a mean of the sign bit, the signed contribution c_i is a lookup on
+(parity before i, token), and the rotation is a mean of c_i / 2, read mod 3. Tracr's value-set
+inference only allows the means 1/n (its TODO b/255936408); _exact_mean_value_sets replaces
+it while compiling so that every mean k/n of the averaged values is representable.
+
 Requires the `tracr` conda environment (jax, haiku, tracr); not imported by gwp otherwise.
 """
 from __future__ import annotations
@@ -38,6 +44,87 @@ def compile_hillis_steele(group: str, max_seq_len: int = 4):
     model = compiling.compile_rasp_to_model(out, vocab=set(range(n)), max_seq_len=max_seq_len,
                                             compiler_bos="BOS", causal=True)
     return model
+
+
+class _exact_mean_value_sets:
+    """Context manager: Tracr basis inference with every mean of averaged values, not only 1/n."""
+
+    def __enter__(self):
+        import itertools
+        import networkx as nx
+        from tracr.compiler import basis_inference, nodes
+        from tracr.craft import bases
+        from tracr.rasp import rasp
+
+        self.module, self.orig = basis_inference, basis_inference.infer_bases
+        orig = self.orig
+
+        def means(values, max_seq_len):
+            out, sums = set(), {0.0}
+            for n in range(1, max_seq_len + 1):
+                sums = {s + v for s in sums for v in values}
+                out |= {s / n for s in sums}
+            return out
+
+        def infer_bases(graph, sink, vocab, max_seq_len):
+            orig(graph, sink, vocab, max_seq_len)
+            for nid in nx.topological_sort(graph):
+                expr = graph.nodes[nid].get(nodes.EXPR)
+                if not isinstance(expr, rasp.SOp):
+                    continue
+                vs = None
+                if isinstance(expr, rasp.Aggregate) and rasp.is_numerical(expr):
+                    vs = means(graph.nodes[expr.sop.label][nodes.VALUE_SET], max_seq_len)
+                elif isinstance(expr, rasp.Map):
+                    vs = {expr.f(v) for v in graph.nodes[expr.inner.label][nodes.VALUE_SET]}
+                elif isinstance(expr, rasp.SequenceMap):
+                    vs = {expr.f(a, b) for a, b in itertools.product(
+                        graph.nodes[expr.fst.label][nodes.VALUE_SET], graph.nodes[expr.snd.label][nodes.VALUE_SET])}
+                if vs is None:
+                    continue
+                graph.nodes[nid][nodes.VALUE_SET] = vs
+                if rasp.is_categorical(expr):
+                    graph.nodes[nid][nodes.OUTPUT_BASIS] = bases.VectorSpaceWithBasis.from_values(expr.label, vs).basis
+
+        basis_inference.infer_bases = infer_bases
+        return self
+
+    def __exit__(self, *exc):
+        self.module.infer_bases = self.orig
+        return False
+
+
+def compile_psc(k: int = 0, max_seq_len: int = 6, mlp_exactness: int = 10000):
+    """Tracr model of the S3 parity-then-signed-count program under reference reflection k.
+
+    Variables (residual names): b (token sign), P (inclusive prefix parity), Pex (parity before
+    t), c (signed contribution), R (prefix rotation), out (the prefix product, = elem[R, P]).
+    The output's sign is read from position t's own P (the parity_at_t variant of gwp.s3)."""
+    from math import lcm
+
+    from tracr.compiler import compiling
+    from tracr.rasp import rasp
+
+    from gwp.s3 import coordinates
+
+    rot, ref, elem = coordinates(k)
+    D = lcm(*range(1, max_seq_len + 1))
+    tok, idx = rasp.tokens, rasp.indices
+    prevs = rasp.Select(idx, idx, rasp.Comparison.LEQ).named("prevs")
+    bnum = rasp.numerical(rasp.Map(lambda t: float(ref[t]), tok)).named("bnum")
+    fracb = rasp.numerical(rasp.Aggregate(prevs, bnum, default=0)).named("fracb")
+    fcat = rasp.categorical(rasp.Map(lambda f: round(f * D), fracb)).named("fcat")
+    P = rasp.categorical(rasp.SequenceMap(lambda f, i: round(f * (i + 1) / D) % 2, fcat, idx)).named("P")
+    Pex = rasp.categorical(rasp.SequenceMap(lambda p, t: (p - int(ref[t])) % 2, P, tok)).named("Pex")
+    c = rasp.categorical(rasp.SequenceMap(lambda p, t: (-int(rot[t]) if p else int(rot[t])) % 3, Pex, tok)).named("c")
+    cnum = rasp.numerical(rasp.Map(lambda v: v / 2, c)).named("cnum")
+    fracc = rasp.numerical(rasp.Aggregate(prevs, cnum, default=0)).named("fracc")
+    ccat = rasp.categorical(rasp.Map(lambda f: round(f * 2 * D), fracc)).named("ccat")
+    R = rasp.categorical(rasp.SequenceMap(lambda f, i: round(f * (i + 1) / D) % 3, ccat, idx)).named("R")
+    out = rasp.categorical(rasp.SequenceMap(lambda r, p: int(elem[r, p]), R, P)).named("out")
+    with _exact_mean_value_sets():
+        return compiling.compile_rasp_to_model(out, vocab=set(range(6)), max_seq_len=max_seq_len,
+                                               compiler_bos="BOS", causal=True, mlp_exactness=mlp_exactness)
 
 
 def export(assembled) -> dict:

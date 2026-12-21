@@ -40,7 +40,10 @@ Terms: **break99** (legacy) and **c_in** (`q2-q3`) are the same number. It is ho
 
 Readings:
 - **A₅ stays below 2^L at L ≥ 3 and can exceed it at L = 2.** Legacy L = 4 reaches 8 where 2^L is 16. One fixed-length L = 2 seed reaches 6 where 2^L is 4. Depth matters, but 2^L does not describe the trained frontier in either direction.
-- **S₃ exceeds 2^L at every depth.** This fits a solvable-group shortcut (Bartu's H-S3), which has not been tested causally.
+- **S₃ exceeds 2^L at every depth.** This fits a solvable-group shortcut (Bartu's H-S3). On the three K5 models (Q2_Q3_PLAN.md 6.8):
+  - all three split sign from rotation, with one counting head for the sign and one broad layer-2 head for the rotation;
+  - s1 runs parity-then-signed-count with reference reflection k = 2, localized at IIA 0.61–0.79 against random ≤ 0.01, but below G10;
+  - in s0 and s2 the rotation variable is not yet identified.
 - **Z₂ uses counting (L).** That is Bartu's H-Z2:
   - shuffling the prefix preserves the model's predictions (≥ 0.92 up to length 60);
   - the count is linearly decodable (R² 0.97–1.00).

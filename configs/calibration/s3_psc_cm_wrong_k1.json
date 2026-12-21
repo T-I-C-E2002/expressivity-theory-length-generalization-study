@@ -1,0 +1,50 @@
+{
+ "experiment_id": "q2q3-s3-tracr-calibration-002-wrong_k1",
+ "tracr": "artifacts/calibration/tracr_psc_S3_k0.pkl",
+ "length": 6,
+ "ts": [
+  3,
+  5
+ ],
+ "parity_at_t": true,
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 4000,
+ "seeds": {
+  "fit": 61100,
+  "select": 61101,
+  "random": 61102,
+  "batches": [
+   [
+    61110,
+    61111,
+    61112
+   ],
+   [
+    61120,
+    61121,
+    61122
+   ]
+  ]
+ },
+ "k": 1,
+ "variables": [
+  {
+   "name": "c@1",
+   "hook": "resid_post4",
+   "pos": 1,
+   "kind": "c"
+  },
+  {
+   "name": "c@3",
+   "hook": "resid_post4",
+   "pos": 3,
+   "kind": "c"
+  }
+ ],
+ "double": [
+  "c@1",
+  "c@3"
+ ],
+ "alignment": "class_means"
+}

@@ -1,0 +1,57 @@
+{
+ "experiment_id": "q2q3-s3-g10-k5s1-psc-cm-k2-002",
+ "checkpoint": "artifacts/sweeps/validation_cpu/runs/S3_L2_d64_m512_T16_rope_c0_s1.pt",
+ "alignment": "class_means",
+ "k": 2,
+ "parity_at_t": false,
+ "length": 16,
+ "ts": [
+  12,
+  15
+ ],
+ "variables": [
+  {
+   "name": "c@5",
+   "hook": "resid_post0",
+   "pos": 5,
+   "kind": "c"
+  },
+  {
+   "name": "c@7",
+   "hook": "resid_post0",
+   "pos": 7,
+   "kind": "c"
+  },
+  {
+   "name": "c@10",
+   "hook": "resid_post0",
+   "pos": 10,
+   "kind": "c"
+  }
+ ],
+ "double": [
+  "c@5",
+  "c@7",
+  "c@10"
+ ],
+ "n_fit": 8000,
+ "n_select": 4000,
+ "n_causal": 4000,
+ "seeds": {
+  "fit": 64000,
+  "select": 64001,
+  "random": 64003,
+  "batches": [
+   [
+    64010,
+    64011,
+    64012
+   ],
+   [
+    64020,
+    64021,
+    64022
+   ]
+  ]
+ }
+}
