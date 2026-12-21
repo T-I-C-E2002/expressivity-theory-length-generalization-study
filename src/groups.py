@@ -31,7 +31,7 @@ def perm_group(n, even_only=False):
 def get_group(name):
     """Return (table, identity index, elements, sign) for a named group."""
     if name == "Z2":
-        tab = np.array([[0, 1], [1, 0]]); return tab, 0, [(0,), (1,)], np.array([0, 1])
+        return perm_group(2)
     if name == "S3":
         return perm_group(3)
     if name == "A5":
@@ -50,18 +50,6 @@ def prefix_products(x, tab, ident):
         cur = tab[cur, x[:, t]]
         y[:, t] = cur
     return y
-
-
-def window_products(x, tab, ident, w):
-    """product of x[t-w+1..t] (clipped at start) for every t."""
-    B, T = x.shape
-    out = np.empty_like(x)
-    for t in range(T):
-        cur = np.full(B, ident)
-        for s in range(max(0, t - w + 1), t + 1):
-            cur = tab[cur, x[:, s]]
-        out[:, t] = cur
-    return out
 
 
 def sample(B, T, n, rng):
