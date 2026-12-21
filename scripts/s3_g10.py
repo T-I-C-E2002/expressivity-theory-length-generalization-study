@@ -9,6 +9,13 @@ deciding what each intervention should do. The decoding-based rank rule is not u
 Tracr calibration it picks rank 1 for a three-valued variable, which decodes c without carrying
 it.
 
+Multi-site variables: a variable may list `sites` (positions where it is held after its hook's
+layer, e.g. the token's own position and the next three); labels are always the variable's value
+at `pos`. Each site gets its own subspace (class means of the activation at that site, or a DAS
+basis trained jointly over the sites), all patched together from the same source; one rank is
+chosen causally for all sites. Random controls are independent random projectors of that rank at
+every site; the whole-vector diagnostic patches every site completely.
+
 Alignment split: n_select base/source pairs (seeds select, select + 1); IIA scored at the
 largest scored t. Fit data: n_fit sequences (seed fit).
 
@@ -54,7 +61,7 @@ import numpy as np
 import torch
 
 from gwp.analysis.a2_residual import _fit_ridge_tasks
-from gwp.analysis.das import train_das
+from gwp.analysis.das import train_das, train_das_multi
 from gwp.analysis.probes import collect
 from gwp.analysis.subspace import choose_rank_causally, patched_predictions, random_projectors
 from gwp.groups import get_group, prefix_products, run
@@ -77,20 +84,20 @@ def load_model(spec):
     return load_checkpoint_model(path)[0], path
 
 
-def ridge_basis(model, v, k, x_fit, reg=1e-2):
+def ridge_basis(model, v, k, x_fit, reg=1e-2, label_pos=None):
     """Orthonormal ridge row-space basis for the variable's one-hot labels (as subspace.ridge_basis)."""
     a = collect(model, x_fit, [v["hook"]])[v["hook"]][:, v["pos"]].double().numpy()
-    y = variable_value(v["kind"], psc_variables(x_fit, k), v["pos"])
+    y = variable_value(v["kind"], psc_variables(x_fit, k), v["pos"] if label_pos is None else label_pos)
     _, fitted = _fit_ridge_tasks(a, [y], reg)
     u, s, _ = np.linalg.svd(fitted[0]["weight"], full_matrices=False)
     tol = s[0] * max(fitted[0]["weight"].shape) * np.finfo(float).eps
     return u[:, : int((s > tol).sum())]
 
 
-def class_mean_basis(model, v, k, x_fit):
+def class_mean_basis(model, v, k, x_fit, label_pos=None):
     """Orthonormal basis of the centered class means of the activation, by singular value."""
     a = collect(model, x_fit, [v["hook"]])[v["hook"]][:, v["pos"]].double().numpy()
-    y = variable_value(v["kind"], psc_variables(x_fit, k), v["pos"])
+    y = variable_value(v["kind"], psc_variables(x_fit, k), v["pos"] if label_pos is None else label_pos)
     mu = a.mean(0)
     M = np.stack([a[y == c].mean(0) - mu for c in np.unique(y)], 1)
     u, s, _ = np.linalg.svd(M, full_matrices=False)
@@ -98,37 +105,54 @@ def class_mean_basis(model, v, k, x_fit):
     return u[:, : int((s > tol).sum())]
 
 
+def sites_of(v):
+    return v.get("sites", [v["pos"]])
+
+
+def site_patches(v, Ps, src):
+    return [(v["hook"], q, P, src) for q, P in zip(sites_of(v), Ps)]
+
+
 def fit(model, v, spec, x_fit, xa_b, xa_s, x_fit_src=None, train_model=None):
-    """Projector for one variable, rank chosen by IIA on the alignment pairs (xa_b, xa_s)."""
+    """Projectors (one per site) for one variable, rank chosen by IIA on the alignment pairs."""
     k, pat = spec["k"], spec.get("parity_at_t", False)
     t = max(spec["ts"])
     tab, ident, _, _ = get_group("S3")
     alignment = spec.get("alignment", "ridge")
+    sites = sites_of(v)
     expected = expected_after_patches(xa_b, [(v["kind"], v["pos"], xa_s)], k, pat)[:, t]
     changed = expected != prefix_products(xa_b, tab, ident)[:, t]
 
-    def iia_of(P):
-        y = patched_predictions(model, xa_b, [(v["hook"], v["pos"], P, xa_s)])[:, t]
+    def iia_of(Ps):
+        y = patched_predictions(model, xa_b, site_patches(v, Ps, xa_s))[:, t]
         return float((y[changed] == expected[changed]).mean())
 
     if alignment == "das":
-        # DAS is trained on (x_fit, x_fit_src) toward the program's output at t, one basis per rank.
         target = expected_after_patches(x_fit, [(v["kind"], v["pos"], x_fit_src)], k, pat)[:, t]
         das = spec.get("das", {})
         ranks = das.get("ranks", [1, 2, 3, 4, 6, 8])
-        bases = {r: train_das(train_model or model, v["hook"], v["pos"], x_fit, x_fit_src, target, t, r,
-                              steps=das.get("steps", 400), lr=das.get("lr", 1e-2),
-                              seed=spec["seeds"]["fit"] + r, logit_scale=das.get("logit_scale", 1.0)) for r in ranks}
-        rank, curve = choose_rank_causally(lambda r: iia_of(bases[r] @ bases[r].T), ranks)
-        P, full = bases[rank] @ bases[rank].T, max(ranks)
+        m = train_model or model
+        kw = dict(steps=das.get("steps", 400), lr=das.get("lr", 1e-2), logit_scale=das.get("logit_scale", 1.0))
+        if len(sites) == 1:
+            bases = {r: [train_das(m, v["hook"], sites[0], x_fit, x_fit_src, target, t, r,
+                                   seed=spec["seeds"]["fit"] + r, **kw)] for r in ranks}
+        else:
+            bases = {r: train_das_multi(m, v["hook"], sites, x_fit, x_fit_src, target, t, r,
+                                        seed=spec["seeds"]["fit"] + r, **kw) for r in ranks}
+        proj = lambda r: [B @ B.T for B in bases[r]]
+        full = max(ranks)
     else:
-        basis = class_mean_basis(model, v, k, x_fit) if alignment == "class_means" else ridge_basis(model, v, k, x_fit)
-        full = basis.shape[1]
+        if alignment == "class_means":
+            per_site = [class_mean_basis(model, dict(v, pos=q), k, x_fit, label_pos=v["pos"]) for q in sites]
+        else:
+            per_site = [ridge_basis(model, dict(v, pos=q), k, x_fit, label_pos=v["pos"]) for q in sites]
+        full = min(B.shape[1] for B in per_site)
         ranks = sorted({r for r in (1, 2, 3, 4, 5, 6, 8, 16, 32, 48) if r < full} | {full})
-        rank, curve = choose_rank_causally(lambda r: iia_of(basis[:, :r] @ basis[:, :r].T), ranks)
-        P = basis[:, :rank] @ basis[:, :rank].T
-    return {"projector": P,
-            "report": {"rank": rank, "full_rank": full, "alignment_iia_by_rank": curve,
+        proj = lambda r: [B[:, :r] @ B[:, :r].T for B in per_site]
+    rank, curve = choose_rank_causally(lambda r: iia_of(proj(r)), ranks)
+    Ps = proj(rank)
+    return {"projector": Ps[0], "projectors": Ps,
+            "report": {"rank": rank, "full_rank": full, "sites": sites, "alignment_iia_by_rank": curve,
                        "weak_localization": rank >= 48}}
 
 
@@ -140,14 +164,13 @@ def evaluate_batch(model, spec, fits, rand, xb, xs, xs2, rng):
         base = run(model, torch.as_tensor(xb)).argmax(-1).numpy()
     res = {"agreement": {t: float((base[:, t] == truth[:, t]).mean()) for t in ts}, "variables": {}}
     for v in spec["variables"]:
-        P = fits[v["name"]]["projector"]
-        site = (v["hook"], v["pos"])
+        Ps = fits[v["name"]]["projectors"]
         expected = expected_after_patches(xb, [(v["kind"], v["pos"], xs)], k, pat)
-        y = patched_predictions(model, xb, [(*site, P, xs)])
-        yw = patched_predictions(model, xb, [(*site, np.eye(P.shape[0]), xs)])
-        yr = [patched_predictions(model, xb, [(*site, R, xs)]) for R in rand[v["name"]]]
+        y = patched_predictions(model, xb, site_patches(v, Ps, xs))
+        yw = patched_predictions(model, xb, site_patches(v, [np.eye(P.shape[0]) for P in Ps], xs))
+        yr = [patched_predictions(model, xb, site_patches(v, Rs, xs)) for Rs in rand[v["name"]]]
         xp = value_preserving_source(xb, v["kind"], v["pos"], k, rng)
-        yp = patched_predictions(model, xb, [(*site, P, xp)])
+        yp = patched_predictions(model, xb, site_patches(v, Ps, xp))
         per_t = {}
         for t in ts:
             if t < v["pos"]:
@@ -166,7 +189,7 @@ def evaluate_batch(model, spec, fits, rand, xb, xs, xs2, rng):
         V = {v["name"]: v for v in spec["variables"]}
         srcs = [xs, xs2] + [np.random.default_rng(5000 + j).integers(0, 6, size=xb.shape) for j in range(len(names) - 2)]
         expected = expected_after_patches(xb, [(V[n]["kind"], V[n]["pos"], s) for n, s in zip(names, srcs)], k, pat)
-        y = patched_predictions(model, xb, [(V[n]["hook"], V[n]["pos"], fits[n]["projector"], s) for n, s in zip(names, srcs)])
+        y = patched_predictions(model, xb, [q for n, s in zip(names, srcs) for q in site_patches(V[n], fits[n]["projectors"], s)])
         res["double"] = {}
         for t in ts:
             if t < max(V[n]["pos"] for n in names):
@@ -219,7 +242,13 @@ def main():
             dims = model.dims({"c": "c", "parity_out": "P", "R": "R", "pex": "Pex", "b": "b"}.get(v["kind"], v["kind"]))
             P = f["projector"]
             report[v["name"]]["trace_in_variable_dims"] = float(np.trace(P[np.ix_(dims, dims)]) / max(np.trace(P), 1e-12))
-    rand = {n: random_projectors(fits[n]["projector"].shape[0], report[n]["rank"], 20, seeds["random"]) for n in fits}
+    def rand_for(n):
+        nsite = len(fits[n]["projectors"])
+        draws = [random_projectors(fits[n]["projector"].shape[0], report[n]["rank"], 20, seeds["random"] + 1000 * j)
+                 for j in range(nsite)]
+        return [[draws[j][i] for j in range(nsite)] for i in range(20)]
+
+    rand = {n: rand_for(n) for n in fits}
     batches = []
     N = args.n or spec["n_causal"]
     for bs in seeds["batches"]:
