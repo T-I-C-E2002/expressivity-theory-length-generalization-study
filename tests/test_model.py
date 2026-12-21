@@ -1,6 +1,11 @@
+import sys
+from pathlib import Path
+
 import torch
 
-from gwp.model import Transformer, cache_hooks
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from model import Transformer, apply_rope, cache_hooks, rope_cache  # noqa: E402
 
 
 HOOKS = [
@@ -142,3 +147,43 @@ def test_model_rejects_invalid_attention_geometry():
         assert str(error) == "RoPE requires an even head dimension"
     else:
         raise AssertionError("odd RoPE head dimension was accepted")
+
+
+def _small(max_T):
+    return Transformer(vocab=61, n_out=60, d=16, L=2, H=2, d_mlp=32, max_T=max_T).eval()
+
+
+def test_rope_scores_depend_only_on_relative_position():
+    torch.manual_seed(0)
+    dh = 8
+    cos, sin = rope_cache(64, dh)
+    q, k = torch.randn(1, 1, 1, dh), torch.randn(1, 1, 1, dh)
+
+    def score(m, n):
+        rq = apply_rope(q, cos[m:m + 1], sin[m:m + 1])
+        rk = apply_rope(k, cos[n:n + 1], sin[n:n + 1])
+        return (rq * rk).sum()
+
+    for m, n in [(3, 1), (10, 2), (20, 20)]:
+        torch.testing.assert_close(score(m, n), score(m + 7, n + 7))
+
+
+def test_inputs_longer_than_the_rope_cache_match_a_larger_cache():
+    torch.manual_seed(0)
+    short, long = _small(max_T=8), _small(max_T=256)
+    long.load_state_dict(short.state_dict())
+    x = torch.randint(0, 60, (2, 200))
+    with torch.no_grad():
+        torch.testing.assert_close(short(x), long(x), rtol=0, atol=0)
+
+
+def test_outputs_ignore_later_tokens():
+    torch.manual_seed(0)
+    model = _small(max_T=64)
+    x = torch.randint(0, 60, (2, 64))
+    y = x.clone()
+    y[:, 50] = (y[:, 50] + 1) % 60
+    with torch.no_grad():
+        ox, oy = model(x), model(y)
+    torch.testing.assert_close(ox[:, :50], oy[:, :50], rtol=0, atol=0)
+    assert not torch.equal(ox[:, 50:], oy[:, 50:])
